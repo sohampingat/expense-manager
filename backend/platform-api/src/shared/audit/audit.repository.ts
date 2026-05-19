@@ -1,0 +1,52 @@
+import type { Prisma } from '@prisma/client';
+
+export interface AuditRepository {
+  insert(
+    tx: Prisma.TransactionClient,
+    input: {
+      tenantId: string;
+      entityType: string;
+      entityId: string;
+      actionType: string;
+      actorUserId: string | null;
+      actorContext: Record<string, unknown>;
+      sourceChannel: string;
+      evidence: Record<string, unknown>;
+      correlationId: string;
+      beforeHash?: string | null;
+      afterHash?: string | null;
+    }
+  ): Promise<void>;
+}
+
+export class PrismaAuditRepository implements AuditRepository {
+  async insert(tx: Prisma.TransactionClient, input: {
+    tenantId: string;
+    entityType: string;
+    entityId: string;
+    actionType: string;
+    actorUserId: string | null;
+    actorContext: Record<string, unknown>;
+    sourceChannel: string;
+    evidence: Record<string, unknown>;
+    correlationId: string;
+    beforeHash?: string | null;
+    afterHash?: string | null;
+  }) {
+    await tx.auditEvidence.create({
+      data: {
+        tenantId: input.tenantId,
+        entityType: input.entityType,
+        entityId: input.entityId,
+        actionType: input.actionType,
+        actorUserId: input.actorUserId ?? undefined,
+        actorContext: input.actorContext,
+        sourceChannel: input.sourceChannel,
+        evidence: input.evidence,
+        correlationId: input.correlationId,
+        beforeHash: input.beforeHash ?? undefined,
+        afterHash: input.afterHash ?? undefined
+      }
+    });
+  }
+}

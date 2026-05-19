@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vyaya GST Prototype</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">V</div>
+          <div>
+            <h1>Vyaya</h1>
+            <p>GST expense prototype</p>
+          </div>
+        </div>
+
+        <div class="status-card">
+          <span class="eyebrow">Workspace</span>
+          <strong id="session-role">No active session</strong>
+          <p id="session-copy">Register an organization admin or log in with a seeded user.</p>
+        </div>
+
+        <nav class="nav-grid">
+          <button class="nav-pill active" data-view="onboarding">Onboarding</button>
+          <button class="nav-pill" data-view="team">Team</button>
+          <button class="nav-pill" data-view="expenses">Expenses</button>
+          <button class="nav-pill" data-view="approvals">Approvals</button>
+          <button class="nav-pill" data-view="gst">GST Lab</button>
+        </nav>
+
+        <div class="callout">
+          <span class="eyebrow">Prototype Goal</span>
+          <p>Run the full loop: register org, add users, create draft expense, submit, approve, and inspect the audit-ready workflow.</p>
+        </div>
+      </aside>
+
+      <main class="content">
+        <header class="hero">
+          <div>
+            <span class="eyebrow">Indian GST-compliant SaaS</span>
+            <h2>Expense management flows you can actually test in the browser</h2>
+            <p>
+              This prototype speaks directly to the Dockerized services and keeps the MVP centered on onboarding, expenses, approvals, and GST validation.
+            </p>
+          </div>
+          <div class="hero-metrics">
+            <div>
+              <span>Auth</span>
+              <strong id="health-auth">Checking</strong>
+            </div>
+            <div>
+              <span>Expense</span>
+              <strong id="health-expense">Checking</strong>
+            </div>
+            <div>
+              <span>GST</span>
+              <strong id="health-gst">Checking</strong>
+            </div>
+          </div>
+        </header>
+
+        <section class="toast" id="toast" hidden></section>
+
+        <section class="view active" data-view-panel="onboarding">
+          <div class="panel-grid panel-grid-2">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <span class="eyebrow">Step 1</span>
+                  <h3>Register organization admin</h3>
+                </div>
+              </div>
+              <form id="register-form" class="form-grid">
+                <label>
+                  Admin name
+                  <input name="name" placeholder="Asha Kulkarni" required />
+                </label>
+                <label>
+                  Admin email
+                  <input type="email" name="email" placeholder="asha@acme.in" required />
+                </label>
+                <label>
+                  Password
+                  <input type="password" name="password" value="Password123" required />
+                </label>
+                <label>
+                  Organization
+                  <input name="orgName" placeholder="Acme Components Pvt Ltd" required />
+                </label>
+                <label>
+                  GSTIN
+                  <input name="gstin" value="27ABCDE1234F1Z5" required />
+                </label>
+                <label>
+                  Registered state code
+                  <input name="stateCode" value="27" required />
+                </label>
+                <button type="submit" class="button-primary">Register admin</button>
+              </form>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <span class="eyebrow">Step 2</span>
+                  <h3>Log in as any user</h3>
+                </div>
+              </div>
+              <form id="login-form" class="form-grid">
+                <label>
+                  Email
+                  <input type="email" name="email" placeholder="employee@example.com" required />
+                </label>
+                <label>
+                  Password
+                  <input type="password" name="password" value="Password123" required />
+                </label>
+                <button type="submit" class="button-primary">Log in</button>
+              </form>
+
+              <div class="divider"></div>
+
+              <div class="quick-login">
+                <h4>Quick role switch</h4>
+                <div class="quick-login-grid">
+                  <button class="button-secondary" data-quick-login="admin">Admin</button>
+                  <button class="button-secondary" data-quick-login="manager">Manager</button>
+                  <button class="button-secondary" data-quick-login="accountant">Accountant</button>
+                  <button class="button-secondary" data-quick-login="employee">Employee</button>
+                </div>
+                <p class="hint">Uses the most recently created user for that role in this org.</p>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" data-view-panel="team">
+          <div class="panel-grid panel-grid-2">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <span class="eyebrow">Team setup</span>
+                  <h3>Add approvers and employees</h3>
+                </div>
+              </div>
+              <form id="user-form" class="form-grid">
+                <label>
+                  Name
+                  <input name="name" placeholder="Rahul Sharma" required />
+                </label>
+                <label>
+                  Email
+                  <input type="email" name="email" placeholder="rahul@example.com" required />
+                </label>
+                <label>
+                  Password
+                  <input type="password" name="password" value="Password123" required />
+                </label>
+                <label>
+                  Role
+                  <select name="role">
+                    <option value="manager">Manager</option>
+                    <option value="accountant">Accountant</option>
+                    <option value="employee">Employee</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </label>
+                <button type="submit" class="button-primary">Create organization user</button>
+              </form>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <span class="eyebrow">Directory</span>
+                  <h3>Organization users</h3>
+                </div>
+                <button id="refresh-users" class="button-secondary">Refresh</button>
+              </div>
+              <div id="users-list" class="list-stack empty-state">No users loaded yet.</div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" data-view-panel="expenses">
+          <div class="panel-grid panel-grid-2">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <span class="eyebrow">Draft</span>
+                  <h3>Create expense</h3>
+                </div>
+              </div>
+              <form id="expense-form" class="form-grid">
+                <label>
+                  Vendor name
+                  <input name="vendorName" value="Demo Vendor Private Limited" required />
+                </label>
+                <label>
+                  Vendor GSTIN
+                  <input name="vendorGstin" value="27ABCDE1234F1Z5" required />
+                </label>
+                <label>
+                  Invoice no
+                  <input name="invoiceNo" placeholder="INV-1001" required />
+                </label>
+                <label>
+                  Invoice date
+                  <input type="date" name="invoiceDate" required />
+                </label>
+                <label>
+                  Taxable amount
+                  <input type="number" step="0.01" name="taxableAmount" value="1000" required />
+                </label>
+                <label>
+                  Total amount
+                  <input type="number" step="0.01" name="totalAmount" value="1180" required />
+                </label>
+                <label>
+                  Category
+                  <input name="category" value="software" required />
+                </label>
+                <label>
+                  Expense type
+                  <select name="expenseType">
+                    <option value="business">Business</option>
+                    <option value="non_business">Non-business</option>
+                    <option value="capital_goods">Capital goods</option>
+                  </select>
+                </label>
+                <label>
+                  Payment mode
+                  <select name="paymentMode">
+                    <option value="corporate_card">Corporate card</option>
+                    <option value="bank_transfer">Bank transfer</option>
+                    <option value="cash">Cash</option>
+                  </select>
+                </label>
+                <label class="span-2">
+                  Description
+                  <textarea name="description" rows="3">Prototype expense created from the web UI.</textarea>
+                </label>
+                <label class="toggle">
+                  <input type="checkbox" name="isRcm" />
+                  <span>Reverse charge applicable</span>
+                </label>
+                <button type="submit" class="button-primary">Create draft expense</button>
+              </form>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <span class="eyebrow">Tracker</span>
+                  <h3>Recent expenses</h3>
+                </div>
+                <button id="refresh-expenses" class="button-secondary">Refresh</button>
+              </div>
+              <div id="expenses-list" class="list-stack empty-state">No expenses loaded yet.</div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" data-view-panel="approvals">
+          <div class="panel-grid panel-grid-2">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <span class="eyebrow">Queue</span>
+                  <h3>Pending approvals</h3>
+                </div>
+                <button id="refresh-approvals" class="button-secondary">Refresh</button>
+              </div>
+              <div id="approvals-list" class="list-stack empty-state">Log in as a manager or accountant to review pending work.</div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <span class="eyebrow">Inspection</span>
+                  <h3>Expense detail</h3>
+                </div>
+              </div>
+              <div id="expense-detail" class="detail-card empty-state">Select an expense from the tracker or approval queue.</div>
+              <form id="invoice-upload-form" class="form-grid top-gap">
+                <label class="span-2">
+                  Upload invoice PDF or image
+                  <input type="file" name="invoice" accept=".pdf,image/png,image/jpeg" required />
+                </label>
+                <button type="submit" class="button-primary span-2">Upload invoice and run prototype scan</button>
+              </form>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" data-view-panel="gst">
+          <div class="panel-grid panel-grid-2">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <span class="eyebrow">Validation</span>
+                  <h3>GST calculator</h3>
+                </div>
+              </div>
+              <form id="gst-form" class="form-grid">
+                <label>
+                  Company state code
+                  <input name="companyStateCode" value="27" required />
+                </label>
+                <label>
+                  Vendor GSTIN
+                  <input name="vendorGstin" value="27ABCDE1234F1Z5" required />
+                </label>
+                <label>
+                  Taxable amount
+                  <input type="number" step="0.01" name="taxableAmount" value="1000" required />
+                </label>
+                <label>
+                  GST rate
+                  <select name="gstRate">
+                    <option value="5">5%</option>
+                    <option value="12">12%</option>
+                    <option value="18" selected>18%</option>
+                    <option value="28">28%</option>
+                  </select>
+                </label>
+                <label>
+                  Cess amount
+                  <input type="number" step="0.01" name="cessAmount" value="0" required />
+                </label>
+                <button type="submit" class="button-primary">Compute GST</button>
+              </form>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <span class="eyebrow">Output</span>
+                  <h3>GST result</h3>
+                </div>
+              </div>
+              <pre id="gst-output" class="code-block">Run a GST calculation to see supply type, breakup, and invoice total.</pre>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="/app.js"></script>
+  </body>
+  </html>

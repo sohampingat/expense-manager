@@ -1,0 +1,24 @@
+SELECT app_private.apply_standard_tenant_rls('tenant_settings');
+SELECT app_private.apply_standard_tenant_rls('tenant_features');
+SELECT app_private.apply_standard_tenant_rls('tenant_domains');
+SELECT app_private.apply_standard_tenant_rls('tenant_key_metadata');
+SELECT app_private.apply_standard_tenant_rls('users');
+SELECT app_private.apply_roles_rls('roles');
+SELECT app_private.apply_standard_tenant_rls('user_roles');
+SELECT app_private.apply_standard_tenant_rls('delegations');
+SELECT app_private.apply_standard_tenant_rls('user_sessions');
+SELECT app_private.apply_standard_tenant_rls('identity_providers');
+SELECT app_private.apply_standard_tenant_rls('departments');
+SELECT app_private.apply_standard_tenant_rls('cost_centers');
+SELECT app_private.apply_standard_tenant_rls('business_units');
+SELECT app_private.apply_standard_tenant_rls('employee_profiles');
+SELECT app_private.apply_standard_tenant_rls('reporting_managers');
+SELECT app_private.apply_standard_tenant_rls('org_mappings');
+SELECT app_private.apply_standard_tenant_rls('vendors');
+SELECT app_private.apply_standard_tenant_rls('vendor_tax_profiles');
+SELECT app_private.apply_standard_tenant_rls('outbox_messages');
+SELECT app_private.apply_standard_tenant_rls('idempotency_keys');
+
+SELECT app_private.apply_append_only_tenant_rls('business_events');
+SELECT app_private.apply_append_only_tenant_rls('audit_evidence');
+SELECT app_private.apply_append_only_tenant_rls('vendor_status_history');

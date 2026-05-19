@@ -1,0 +1,625 @@
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Tenant {
+  id                   String             @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  slug                 String             @unique
+  legalName            String             @map("legal_name")
+  displayName          String             @map("display_name")
+  status               String
+  isEnterpriseIsolated Boolean            @default(false) @map("is_enterprise_isolated")
+  dataResidencyRegion  String?            @map("data_residency_region")
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version              Int                @default(1)
+
+  tenantSettings       TenantSetting[]
+  tenantFeatures       TenantFeature[]
+  tenantDomains        TenantDomain[]
+  tenantKeyMetadata    TenantKeyMetadata[]
+  users                User[]
+  roles                Role[]
+  userRoles            UserRole[]
+  delegations          Delegation[]
+  userSessions         UserSession[]
+  identityProviders    IdentityProvider[]
+  departments          Department[]
+  costCenters          CostCenter[]
+  businessUnits        BusinessUnit[]
+  employeeProfiles     EmployeeProfile[]
+  reportingManagers    ReportingManager[]
+  orgMappings          OrgMapping[]
+  vendors              Vendor[]
+  vendorTaxProfiles    VendorTaxProfile[]
+  vendorStatusHistory  VendorStatusHistory[]
+  businessEvents       BusinessEvent[]
+  auditEvidence        AuditEvidence[]
+  outboxMessages       OutboxMessage[]
+  idempotencyKeys      IdempotencyKey[]
+
+  @@map("tenants")
+}
+
+model TenantSetting {
+  id         String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  category   String
+  key        String
+  value      Json     @db.JsonB
+  isSecret   Boolean  @default(false) @map("is_secret")
+  createdBy  String?  @map("created_by") @db.Uuid
+  updatedBy  String?  @map("updated_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version    Int      @default(1)
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, category, key])
+  @@index([tenantId, category])
+  @@index([tenantId, deletedAt])
+  @@map("tenant_settings")
+}
+
+model TenantFeature {
+  id          String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  featureCode String   @map("feature_code")
+  isEnabled   Boolean  @default(false) @map("is_enabled")
+  config      Json?    @db.JsonB
+  createdBy   String?  @map("created_by") @db.Uuid
+  updatedBy   String?  @map("updated_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version     Int      @default(1)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, featureCode])
+  @@index([tenantId, isEnabled])
+  @@index([tenantId, deletedAt])
+  @@map("tenant_features")
+}
+
+model TenantDomain {
+  id         String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  domain     String    @db.Citext
+  isPrimary  Boolean   @default(false) @map("is_primary")
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz(6)
+  createdBy  String?   @map("created_by") @db.Uuid
+  updatedBy  String?   @map("updated_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version    Int       @default(1)
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, domain])
+  @@index([tenantId, isPrimary])
+  @@index([tenantId, deletedAt])
+  @@map("tenant_domains")
+}
+
+model TenantKeyMetadata {
+  id            String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  keyRef        String    @map("key_ref")
+  keyProvider   String    @map("key_provider")
+  keyPurpose    String    @map("key_purpose")
+  rotationDueAt DateTime? @map("rotation_due_at") @db.Timestamptz(6)
+  createdBy     String?   @map("created_by") @db.Uuid
+  updatedBy     String?   @map("updated_by") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version       Int       @default(1)
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, keyRef])
+  @@index([tenantId, keyPurpose])
+  @@index([tenantId, deletedAt])
+  @@map("tenant_key_metadata")
+}
+
+model User {
+  id            String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  email         String    @db.Citext
+  displayName   String    @map("display_name")
+  employeeCode  String?   @map("employee_code")
+  status        String
+  lastLoginAt   DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdBy     String?   @map("created_by") @db.Uuid
+  updatedBy     String?   @map("updated_by") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version       Int       @default(1)
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant            Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  userRoles         UserRole[]
+  delegationsFrom   Delegation[]      @relation("delegator")
+  delegationsTo     Delegation[]      @relation("delegate")
+  userSessions      UserSession[]
+  employeeProfile   EmployeeProfile?
+  reportingAsEmp    ReportingManager[] @relation("reporting_employee")
+  reportingAsMgr    ReportingManager[] @relation("reporting_manager")
+
+  @@unique([tenantId, email])
+  @@unique([tenantId, employeeCode])
+  @@index([tenantId, status])
+  @@index([tenantId, deletedAt])
+  @@map("users")
+}
+
+model Role {
+  id         String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId   String?   @map("tenant_id") @db.Uuid
+  name       String
+  scope      String
+  isSystem   Boolean   @default(false) @map("is_system")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant          Tenant?          @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  @@unique([tenantId, name])
+  @@index([scope, isSystem])
+  @@map("roles")
+}
+
+model Permission {
+  id              String           @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  code            String           @unique
+  description     String
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  id           String     @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  roleId       String     @map("role_id") @db.Uuid
+  permissionId String     @map("permission_id") @db.Uuid
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  id         String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  roleId     String    @map("role_id") @db.Uuid
+  grantedBy  String?   @map("granted_by") @db.Uuid
+  grantedAt  DateTime  @default(now()) @map("granted_at") @db.Timestamptz(6)
+  expiresAt  DateTime? @map("expires_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy  String?   @map("created_by") @db.Uuid
+  updatedBy  String?   @map("updated_by") @db.Uuid
+  version    Int       @default(1)
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([tenantId, userId])
+  @@index([tenantId, roleId])
+  @@index([tenantId, revokedAt])
+  @@map("user_roles")
+}
+
+model Delegation {
+  id              String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  delegatorUserId String    @map("delegator_user_id") @db.Uuid
+  delegateUserId  String    @map("delegate_user_id") @db.Uuid
+  scope           Json      @db.JsonB
+  startsAt        DateTime  @map("starts_at") @db.Timestamptz(6)
+  endsAt          DateTime  @map("ends_at") @db.Timestamptz(6)
+  status          String
+  createdBy       String?   @map("created_by") @db.Uuid
+  updatedBy       String?   @map("updated_by") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version         Int       @default(1)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  delegator User   @relation("delegator", fields: [delegatorUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  delegate  User   @relation("delegate", fields: [delegateUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([tenantId, delegatorUserId, status])
+  @@index([tenantId, delegateUserId, status])
+  @@index([tenantId, deletedAt])
+  @@map("delegations")
+}
+
+model UserSession {
+  id               String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  sessionTokenHash String    @map("session_token_hash")
+  ipAddress        String?   @map("ip_address")
+  userAgent        String?   @map("user_agent")
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdBy        String?   @map("created_by") @db.Uuid
+  updatedBy        String?   @map("updated_by") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version          Int       @default(1)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([sessionTokenHash])
+  @@index([tenantId, userId, expiresAt])
+  @@index([tenantId, deletedAt])
+  @@map("user_sessions")
+}
+
+model IdentityProvider {
+  id                String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  providerType      String    @map("provider_type")
+  issuerUrl         String?   @map("issuer_url")
+  clientId          String    @map("client_id")
+  clientSecretRef   String    @map("client_secret_ref")
+  discoveryDocument Json?     @map("discovery_document") @db.JsonB
+  status            String
+  createdBy         String?   @map("created_by") @db.Uuid
+  updatedBy         String?   @map("updated_by") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version           Int       @default(1)
+  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([tenantId, providerType, status])
+  @@index([tenantId, deletedAt])
+  @@map("identity_providers")
+}
+
+model Department {
+  id         String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  code       String
+  name       String
+  status     String
+  createdBy  String?   @map("created_by") @db.Uuid
+  updatedBy  String?   @map("updated_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version    Int       @default(1)
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  employeeProfiles EmployeeProfile[]
+  orgMappings      OrgMapping[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, status])
+  @@index([tenantId, deletedAt])
+  @@map("departments")
+}
+
+model CostCenter {
+  id         String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  code       String
+  name       String
+  status     String
+  createdBy  String?   @map("created_by") @db.Uuid
+  updatedBy  String?   @map("updated_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version    Int       @default(1)
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  employeeProfiles EmployeeProfile[]
+  orgMappings      OrgMapping[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, status])
+  @@index([tenantId, deletedAt])
+  @@map("cost_centers")
+}
+
+model BusinessUnit {
+  id         String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  code       String
+  name       String
+  status     String
+  createdBy  String?   @map("created_by") @db.Uuid
+  updatedBy  String?   @map("updated_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version    Int       @default(1)
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  employeeProfiles EmployeeProfile[]
+  orgMappings      OrgMapping[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, status])
+  @@index([tenantId, deletedAt])
+  @@map("business_units")
+}
+
+model EmployeeProfile {
+  id               String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  departmentId     String?   @map("department_id") @db.Uuid
+  costCenterId     String?   @map("cost_center_id") @db.Uuid
+  businessUnitId   String?   @map("business_unit_id") @db.Uuid
+  title            String?
+  grade            String?
+  employmentStatus String    @map("employment_status")
+  joinedAt         DateTime? @map("joined_at") @db.Date
+  createdBy        String?   @map("created_by") @db.Uuid
+  updatedBy        String?   @map("updated_by") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version          Int       @default(1)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  department   Department?  @relation(fields: [departmentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  costCenter   CostCenter?  @relation(fields: [costCenterId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  businessUnit BusinessUnit? @relation(fields: [businessUnitId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([tenantId, employmentStatus])
+  @@index([tenantId, deletedAt])
+  @@map("employee_profiles")
+}
+
+model ReportingManager {
+  id             String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  employeeUserId String    @map("employee_user_id") @db.Uuid
+  managerUserId  String    @map("manager_user_id") @db.Uuid
+  effectiveFrom  DateTime  @map("effective_from") @db.Timestamptz(6)
+  effectiveTo    DateTime? @map("effective_to") @db.Timestamptz(6)
+  createdBy      String?   @map("created_by") @db.Uuid
+  updatedBy      String?   @map("updated_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version        Int       @default(1)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  employee User   @relation("reporting_employee", fields: [employeeUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  manager  User   @relation("reporting_manager", fields: [managerUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([tenantId, employeeUserId, effectiveTo])
+  @@index([tenantId, managerUserId, effectiveTo])
+  @@index([tenantId, deletedAt])
+  @@map("reporting_managers")
+}
+
+model OrgMapping {
+  id             String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  mappingType    String    @map("mapping_type")
+  sourceKey      String    @map("source_key")
+  departmentId   String?   @map("department_id") @db.Uuid
+  costCenterId   String?   @map("cost_center_id") @db.Uuid
+  businessUnitId String?   @map("business_unit_id") @db.Uuid
+  metadata       Json?     @db.JsonB
+  createdBy      String?   @map("created_by") @db.Uuid
+  updatedBy      String?   @map("updated_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version        Int       @default(1)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  department   Department?  @relation(fields: [departmentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  costCenter   CostCenter?  @relation(fields: [costCenterId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  businessUnit BusinessUnit? @relation(fields: [businessUnitId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, mappingType, sourceKey])
+  @@index([tenantId, mappingType])
+  @@index([tenantId, deletedAt])
+  @@map("org_mappings")
+}
+
+model Vendor {
+  id            String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  canonicalName String    @map("canonical_name")
+  displayName   String    @map("display_name")
+  vendorCode    String?   @map("vendor_code")
+  status        String
+  countryCode   String?   @map("country_code") @db.Char(2)
+  createdBy     String?   @map("created_by") @db.Uuid
+  updatedBy     String?   @map("updated_by") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version       Int       @default(1)
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant        Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  taxProfiles   VendorTaxProfile[]
+  statusHistory VendorStatusHistory[]
+
+  @@unique([tenantId, vendorCode])
+  @@index([tenantId, canonicalName])
+  @@index([tenantId, status])
+  @@index([tenantId, deletedAt])
+  @@map("vendors")
+}
+
+model VendorTaxProfile {
+  id               String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  vendorId         String    @map("vendor_id") @db.Uuid
+  gstin            String?
+  panMasked        String?   @map("pan_masked")
+  registrationType String?   @map("registration_type")
+  isItcEligible    Boolean?  @map("is_itc_eligible")
+  effectiveFrom    DateTime  @map("effective_from") @db.Date
+  effectiveTo      DateTime? @map("effective_to") @db.Date
+  createdBy        String?   @map("created_by") @db.Uuid
+  updatedBy        String?   @map("updated_by") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version          Int       @default(1)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([tenantId, vendorId, effectiveTo])
+  @@index([tenantId, gstin])
+  @@index([tenantId, deletedAt])
+  @@map("vendor_tax_profiles")
+}
+
+model VendorStatusHistory {
+  id         String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  vendorId   String   @map("vendor_id") @db.Uuid
+  status     String
+  reason     String?
+  changedBy  String?  @map("changed_by") @db.Uuid
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([tenantId, vendorId, occurredAt])
+  @@map("vendor_status_history")
+}
+
+model BusinessEvent {
+  id            String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  streamType    String   @map("stream_type")
+  streamId      String   @map("stream_id") @db.Uuid
+  eventType     String   @map("event_type")
+  eventVersion  Int      @map("event_version")
+  payload       Json     @db.JsonB
+  payloadHash   String   @map("payload_hash")
+  actorUserId   String?  @map("actor_user_id") @db.Uuid
+  causationId   String?  @map("causation_id") @db.Uuid
+  correlationId String?  @map("correlation_id") @db.Uuid
+  seqNo         BigInt   @map("seq_no")
+  occurredAt    DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, streamType, streamId, seqNo])
+  @@index([tenantId, eventType, occurredAt])
+  @@index([tenantId, streamType, streamId, seqNo])
+  @@map("business_events")
+}
+
+model AuditEvidence {
+  id            String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  entityType    String   @map("entity_type")
+  entityId      String   @map("entity_id") @db.Uuid
+  actionType    String   @map("action_type")
+  actorUserId   String?  @map("actor_user_id") @db.Uuid
+  actorContext  Json     @map("actor_context") @db.JsonB
+  beforeHash    String?  @map("before_hash")
+  afterHash     String?  @map("after_hash")
+  sourceChannel String   @map("source_channel")
+  evidence      Json     @db.JsonB
+  correlationId String?  @map("correlation_id") @db.Uuid
+  occurredAt    DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([tenantId, entityType, entityId, occurredAt])
+  @@index([tenantId, actorUserId, occurredAt])
+  @@map("audit_evidence")
+}
+
+model OutboxMessage {
+  id             String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  aggregateType  String    @map("aggregate_type")
+  aggregateId    String    @map("aggregate_id") @db.Uuid
+  eventType      String    @map("event_type")
+  eventVersion   Int       @map("event_version")
+  payload        Json      @db.JsonB
+  createdBy      String?   @map("created_by") @db.Uuid
+  updatedBy      String?   @map("updated_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  publishedAt    DateTime? @map("published_at") @db.Timestamptz(6)
+  attemptCount   Int       @default(0) @map("attempt_count")
+  lastError      String?   @map("last_error")
+  version        Int       @default(1)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([publishedAt])
+  @@index([tenantId, aggregateType, aggregateId, createdAt])
+  @@index([tenantId, deletedAt])
+  @@map("outbox_messages")
+}
+
+model IdempotencyKey {
+  id                 String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId           String    @map("tenant_id") @db.Uuid
+  idempotencyKey     String    @map("idempotency_key")
+  requestMethod      String    @map("request_method")
+  requestPath        String    @map("request_path")
+  requestHash        String    @map("request_hash")
+  status             String
+  responseStatusCode Int?      @map("response_status_code")
+  responseBody       Json?     @map("response_body") @db.JsonB
+  lockedUntil        DateTime? @map("locked_until") @db.Timestamptz(6)
+  createdBy          String?   @map("created_by") @db.Uuid
+  updatedBy          String?   @map("updated_by") @db.Uuid
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version            Int       @default(1)
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, deletedAt])
+  @@map("idempotency_keys")
+}
