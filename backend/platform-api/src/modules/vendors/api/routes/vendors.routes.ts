@@ -1,8 +1,11 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { buildAuthenticatedTenantGuard } from '../../../../shared/auth/request-guards.js';
+import { AppError } from '../../../../shared/errors/app-error.js';
+import { buildRequestHash } from '../../../../shared/idempotency/idempotency.service.js';
 import type { IdentityContract } from '../../../identity/contracts/identity.contract.js';
 import type { TenancyContract } from '../../../tenancy/contracts/tenancy.contract.js';
 import type { VendorsService } from '../../application/vendors.service.js';
+import type { VendorMutationIdempotency } from '../../contracts/vendors.contract.js';
 
 interface RegisterVendorRoutesInput {
   app: FastifyInstance;
@@ -11,6 +14,11 @@ interface RegisterVendorRoutesInput {
   service: VendorsService;
 }
 
+/**
+ * Vendor HTTP entrypoints: `buildAuthenticatedTenantGuard` runs authenticate → tenant resolution →
+ * permission checks before handlers execute. Mutations require `Idempotency-Key` and persist vendor
+ * rows, audit, outbox, and business events inside `withRequestTransaction` (RLS + idempotency replay).
+ */
 export async function registerVendorRoutes(input: RegisterVendorRoutesInput): Promise<void> {
   const { app, identity, tenancy, service } = input;
 
@@ -60,7 +68,8 @@ export async function registerVendorRoutes(input: RegisterVendorRoutesInput): Pr
       countryCode?: string | null;
     };
 
-    const created = await service.create(request.ctx, body);
+    const idem = requireVendorMutationIdempotency(request);
+    const created = await service.create(request.ctx, body, idem);
     return reply.status(201).send(created);
   });
 
@@ -77,12 +86,17 @@ export async function registerVendorRoutes(input: RegisterVendorRoutesInput): Pr
       countryCode?: string | null;
     };
 
-    return service.update(request.ctx, {
-      id: params.id,
-      version: body.version,
-      displayName: body.displayName,
-      countryCode: body.countryCode
-    });
+    const idem = requireVendorMutationIdempotency(request);
+    return service.update(
+      request.ctx,
+      {
+        id: params.id,
+        version: body.version,
+        displayName: body.displayName,
+        countryCode: body.countryCode
+      },
+      idem
+    );
   });
 
   app.post('/api/vendors/:id/status', {
@@ -98,11 +112,41 @@ export async function registerVendorRoutes(input: RegisterVendorRoutesInput): Pr
       reason?: string | null;
     };
 
-    return service.changeStatus(request.ctx, {
-      id: params.id,
-      version: body.version,
-      status: body.status,
-      reason: body.reason
-    });
+    const idem = requireVendorMutationIdempotency(request);
+    return service.changeStatus(
+      request.ctx,
+      {
+        id: params.id,
+        version: body.version,
+        status: body.status,
+        reason: body.reason
+      },
+      idem
+    );
   });
+}
+
+function requireVendorMutationIdempotency(request: FastifyRequest): VendorMutationIdempotency {
+  const header = request.headers['idempotency-key'];
+  const key = Array.isArray(header) ? header[0] : header;
+  if (!key?.trim()) {
+    throw new AppError(
+      'IDEMPOTENCY_KEY_REQUIRED',
+      400,
+      'Idempotency-Key header is required for vendor mutations'
+    );
+  }
+
+  const path = request.url.split('?')[0] ?? '';
+
+  return {
+    idempotencyKey: key.trim(),
+    requestMethod: request.method,
+    requestPath: path,
+    requestHash: buildRequestHash({
+      method: request.method,
+      path,
+      body: request.body ?? null
+    })
+  };
 }

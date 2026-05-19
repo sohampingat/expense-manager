@@ -18,9 +18,8 @@ interface RegisterDelegationRoutesInput {
 /**
  * Delegation HTTP surface: time-bound grants from the authenticated user (delegator) to a peer user
  * in the same tenant. Permissions are intersected with the delegator's effective permission set at
- * creation time — no shadow grants beyond what the delegator already holds (wildcard `*` expands to
- * that set only through the delegator's roles at authentication time; stored scope still uses `*` or
- * explicit codes). Revocation is auditable and immediate (status `revoked`).
+ * creation time — no shadow grants beyond what the delegator already holds (wildcard `*` is stored
+ * as-is and interpreted at authz time). Revocation is auditable and immediate (status `revoked`).
  */
 export async function registerDelegationRoutes(input: RegisterDelegationRoutesInput): Promise<void> {
   const { app, identity, tenancy, audit, outbox } = input;
@@ -107,7 +106,7 @@ export async function registerDelegationRoutes(input: RegisterDelegationRoutesIn
       }
     }
 
-    return withRequestTransaction(app.prisma, request.ctx, async () => {
+    const delegation = await withRequestTransaction(app.prisma, request.ctx, async () => {
       const tx = requireTransaction(request);
 
       const delegate = await tx.user.findFirst({
@@ -119,16 +118,10 @@ export async function registerDelegationRoutes(input: RegisterDelegationRoutesIn
       });
 
       if (!delegate || delegate.tenantId !== request.ctx.tenantId) {
-        return reply.status(404).send({
-          error: {
-            code: 'USER_NOT_FOUND',
-            message: 'Delegate user not found in tenant',
-            correlationId: request.ctx.correlationId
-          }
-        });
+        throw new AppError('USER_NOT_FOUND', 404, 'Delegate user not found in tenant');
       }
 
-      const delegation = await tx.delegation.create({
+      const created = await tx.delegation.create({
         data: {
           tenantId: request.ctx.tenantId!,
           delegatorUserId,
@@ -156,7 +149,7 @@ export async function registerDelegationRoutes(input: RegisterDelegationRoutesIn
       await audit.insert(tx, {
         tenantId: request.ctx.tenantId!,
         entityType: 'delegation',
-        entityId: delegation.id,
+        entityId: created.id,
         actionType: 'identity.delegation.created',
         actorUserId: delegatorUserId,
         actorContext: {
@@ -164,24 +157,24 @@ export async function registerDelegationRoutes(input: RegisterDelegationRoutesIn
           delegateUserId: body.delegateUserId
         },
         sourceChannel: 'http',
-        evidence: { delegation },
-        correlationId: request.ctx.correlationId,
-        beforeHash: null,
-        afterHash: null
+        evidence: { delegation: created },
+        correlationId: request.ctx.correlationId
       });
 
       await outbox.insert(tx, {
         tenantId: request.ctx.tenantId!,
         aggregateType: 'delegation',
-        aggregateId: delegation.id,
+        aggregateId: created.id,
         eventType: 'identity.delegation.created',
         eventVersion: 1,
-        payload: { delegation },
+        payload: { delegation: created },
         createdBy: delegatorUserId
       });
 
-      return reply.status(201).send(delegation);
+      return created;
     });
+
+    return reply.status(201).send(delegation);
   });
 
   app.post('/api/identity/delegations/:id/revoke', {
@@ -189,7 +182,7 @@ export async function registerDelegationRoutes(input: RegisterDelegationRoutesIn
       { identity, tenancy },
       { requiredPermission: 'identity.delegation.manage', forbidSupportModeMutation: true }
     )
-  }, async (request, reply) => {
+  }, async (request) => {
     const params = request.params as { id: string };
     const delegatorUserId = request.ctx.principal!.userId;
 
@@ -216,13 +209,7 @@ export async function registerDelegationRoutes(input: RegisterDelegationRoutesIn
       });
 
       if (!existing) {
-        return reply.status(404).send({
-          error: {
-            code: 'DELEGATION_NOT_FOUND',
-            message: 'Delegation not found',
-            correlationId: request.ctx.correlationId
-          }
-        });
+        throw new AppError('DELEGATION_NOT_FOUND', 404, 'Delegation not found');
       }
 
       if (existing.delegatorUserId !== delegatorUserId) {
@@ -230,13 +217,7 @@ export async function registerDelegationRoutes(input: RegisterDelegationRoutesIn
       }
 
       if (existing.status !== 'active') {
-        return reply.status(409).send({
-          error: {
-            code: 'DELEGATION_NOT_ACTIVE',
-            message: 'Delegation is not active',
-            correlationId: request.ctx.correlationId
-          }
-        });
+        throw new AppError('DELEGATION_NOT_ACTIVE', 409, 'Delegation is not active');
       }
 
       const updated = await tx.delegation.update({
@@ -270,9 +251,7 @@ export async function registerDelegationRoutes(input: RegisterDelegationRoutesIn
         },
         sourceChannel: 'http',
         evidence: { before: existing, after: updated },
-        correlationId: request.ctx.correlationId,
-        beforeHash: null,
-        afterHash: null
+        correlationId: request.ctx.correlationId
       });
 
       await outbox.insert(tx, {
