@@ -2,8 +2,10 @@ import type { BackendModule } from '../_registry/module.interface.js';
 import type { FastifyInstance } from 'fastify';
 import { PrismaAuditRepository } from '../../shared/audit/audit.repository.js';
 import { PrismaOutboxRepository } from '../../shared/audit/outbox.repository.js';
+import { getConfig } from '../../shared/config/app-config.js';
 import { PrismaIdempotencyRepository } from '../../shared/idempotency/idempotency.repository.js';
 import { IdempotencyService } from '../../shared/idempotency/idempotency.service.js';
+import { registerDelegationRoutes } from './api/routes/delegation.routes.js';
 import { registerSystemRoutes } from './api/routes/system.routes.js';
 import { IdentityAuthService } from './application/identity-auth.service.js';
 import { PrismaAuthorizationVersionRepository } from './infrastructure/repositories/authz-version.repository.js';
@@ -25,7 +27,7 @@ export function createIdentityModule(app: FastifyInstance, tenancy: TenancyContr
     new PrismaIdentityUserRepository(),
     new PrismaPermissionRepository(),
     new PrismaDelegationRepository(),
-    new PrismaAuthorizationVersionRepository()
+    new PrismaAuthorizationVersionRepository(getConfig().AUTHZ_POLICY_VERSION)
   );
 
   return {
@@ -33,14 +35,26 @@ export function createIdentityModule(app: FastifyInstance, tenancy: TenancyContr
     module: {
       name: 'identity',
       async register(instance) {
+        const audit = new PrismaAuditRepository();
+        const outbox = new PrismaOutboxRepository();
+        const idempotency = new IdempotencyService(new PrismaIdempotencyRepository());
+
         await registerSystemRoutes({
           app: instance,
           identity,
           tenancy,
           users: new PrismaAuthenticatedUserReadRepository(),
-          audit: new PrismaAuditRepository(),
-          outbox: new PrismaOutboxRepository(),
-          idempotency: new IdempotencyService(new PrismaIdempotencyRepository())
+          audit,
+          outbox,
+          idempotency
+        });
+
+        await registerDelegationRoutes({
+          app: instance,
+          identity,
+          tenancy,
+          audit,
+          outbox
         });
       }
     }

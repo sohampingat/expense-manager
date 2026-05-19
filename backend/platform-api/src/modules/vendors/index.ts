@@ -5,6 +5,8 @@ import type { TenancyContract } from '../tenancy/contracts/tenancy.contract.js';
 import { PrismaAuditRepository } from '../../shared/audit/audit.repository.js';
 import { PrismaOutboxRepository } from '../../shared/audit/outbox.repository.js';
 import { PrismaBusinessEventRepository } from '../../shared/events/business-event.repository.js';
+import { PrismaIdempotencyRepository } from '../../shared/idempotency/idempotency.repository.js';
+import { IdempotencyService } from '../../shared/idempotency/idempotency.service.js';
 import { registerVendorRoutes } from './api/routes/vendors.routes.js';
 import { VendorsService } from './application/vendors.service.js';
 import { PrismaVendorRepository } from './infrastructure/repositories/vendor.repository.js';
@@ -22,7 +24,8 @@ export function createVendorsModule(
         new PrismaVendorRepository(),
         new PrismaAuditRepository(),
         new PrismaOutboxRepository(),
-        new PrismaBusinessEventRepository()
+        new PrismaBusinessEventRepository(),
+        new IdempotencyService(new PrismaIdempotencyRepository())
       );
 
       await registerVendorRoutes({
