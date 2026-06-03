@@ -48,13 +48,17 @@ export class PrismaAuthorizationVersionRepository implements AuthorizationVersio
       orderBy: { code: 'asc' }
     });
 
-    const catalogFingerprint = permissionRows.map((row) => row.code).join(',');
+    const catalogFingerprint = permissionRows.map((row: { code: string }) => row.code).join(',');
 
     const pieces = [
       `policy:${this.policyVersion}`,
       `catalog:${catalogFingerprint}`,
-      ...userRoleRows.map((row) => `ur:${row.id}:${row.version}:${row.updatedAt.toISOString()}`),
-      ...delegationRows.map((row) => `dg:${row.id}:${row.version}:${row.updatedAt.toISOString()}`)
+      ...userRoleRows.map((row: { id: string; version: number; updatedAt: Date }) =>
+        `ur:${row.id}:${row.version}:${row.updatedAt.toISOString()}`
+      ),
+      ...delegationRows.map((row: { id: string; version: number; updatedAt: Date }) =>
+        `dg:${row.id}:${row.version}:${row.updatedAt.toISOString()}`
+      )
     ];
 
     return pieces.sort().join('|') || `tenant:${input.tenantId}:base`;

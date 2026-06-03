@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { AppError } from '../../../shared/errors/app-error.js';
+import { AppError } from '../../../../shared/errors/app-error.js';
 import type { VendorSummary } from '../../contracts/vendors.contract.js';
 
 export interface VendorRepository {

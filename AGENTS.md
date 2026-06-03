@@ -42,3 +42,15 @@ The system uses PostgreSQL 15.
 - **User**: `expense_admin`
 - **Password**: `secretpassword`
 - **Port**: `5432`
+
+## `backend/platform-api` (Phase 4+)
+
+Monolithic API with **tenant-scoped RLS**, **JWT session binding**, and **no shadow RBAC**: effective permissions always come from `user_roles` → `roles` → `role_permissions` → `permissions` (plus optional active **delegation** intersected with delegator grants). The `authzVersion` string hashes catalog codes, deploy-time `AUTHZ_POLICY_VERSION`, and role/delegation row versions so clients can detect stale authz after permission changes.
+
+**Ordering (non-negotiable):** `buildAuthenticatedTenantGuard` runs **authenticate → resolve tenant → permission check** before route handlers; handlers open `withRequestTransaction` so **RLS applies during mutations**; **audit/outbox/events** record **after** successful writes.
+
+**Support mode (break-glass):** platform admins only; `x-support-mode: true`; optional `x-support-mode-expires-at` (ISO) capped by `SUPPORT_MODE_MAX_TTL_SECONDS` (default 900s); optional `x-support-mode-reason` (audit). Read-only routes may set `allowSupportModeReadOnly`; mutations use `forbidSupportModeMutation` (RLS stays on; actor is the real session user).
+
+**Vendor mutations** require `Idempotency-Key` and store responses for safe replay.
+
+**Migrations:** apply Prisma schema + SQL under `prisma/sql/` (RLS). **Ops:** bump `AUTHZ_POLICY_VERSION` when shipping permission catalog changes if you need immediate client-visible `authzVersion` shifts beyond DB-driven catalog fingerprints.

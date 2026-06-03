@@ -8,7 +8,10 @@ export interface PermissionRepository {
 }
 
 export class PrismaPermissionRepository implements PermissionRepository {
-  async listPermissionCodesForUsers(tx: Prisma.TransactionClient, input: { tenantId: string; userIds: string[] }) {
+  async listPermissionCodesForUsers(
+    tx: Prisma.TransactionClient,
+    input: { tenantId: string; userIds: string[] }
+  ): Promise<string[]> {
     const rows = await tx.userRole.findMany({
       where: {
         tenantId: input.tenantId,
@@ -35,7 +38,9 @@ export class PrismaPermissionRepository implements PermissionRepository {
           }
         }
       }
-    });
+    }) as Array<{
+      role: { rolePermissions: Array<{ permission: { code: string } }> };
+    }>;
 
     return [...new Set(rows.flatMap((row) => row.role.rolePermissions.map((rp) => rp.permission.code)))];
   }

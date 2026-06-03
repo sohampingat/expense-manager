@@ -46,7 +46,8 @@ maybeDescribe('vendors domain', () => {
       url: '/api/vendors',
       headers: {
         authorization: `Bearer ${tenantToken}`,
-        'x-tenant-slug': 'tenant-a'
+        'x-tenant-slug': 'tenant-a',
+        'idempotency-key': 'vendor-int-create-1'
       },
       payload: {
         canonicalName: 'Acme Supplies',
@@ -92,7 +93,8 @@ maybeDescribe('vendors domain', () => {
       url: '/api/vendors',
       headers: {
         authorization: `Bearer ${tenantToken}`,
-        'x-tenant-slug': 'tenant-a'
+        'x-tenant-slug': 'tenant-a',
+        'idempotency-key': 'vendor-int-version-1'
       },
       payload: {
         canonicalName: 'Versioned Vendor',
@@ -108,7 +110,8 @@ maybeDescribe('vendors domain', () => {
       url: `/api/vendors/${vendor.id}`,
       headers: {
         authorization: `Bearer ${tenantToken}`,
-        'x-tenant-slug': 'tenant-a'
+        'x-tenant-slug': 'tenant-a',
+        'idempotency-key': 'vendor-int-version-patch-1'
       },
       payload: {
         version: vendor.version,
@@ -124,7 +127,8 @@ maybeDescribe('vendors domain', () => {
       url: `/api/vendors/${vendor.id}`,
       headers: {
         authorization: `Bearer ${tenantToken}`,
-        'x-tenant-slug': 'tenant-a'
+        'x-tenant-slug': 'tenant-a',
+        'idempotency-key': 'vendor-int-version-patch-2'
       },
       payload: {
         version: vendor.version,
@@ -133,6 +137,87 @@ maybeDescribe('vendors domain', () => {
       }
     });
 
-    expect(staleUpdate.statusCode).toBe(500);
+    expect(staleUpdate.statusCode).toBe(409);
+  });
+
+  it('replays identical vendor create requests for the same idempotency key', async () => {
+    const headers = {
+      authorization: `Bearer ${tenantToken}`,
+      'x-tenant-slug': 'tenant-a',
+      'idempotency-key': 'vendor-replay-same'
+    };
+    const payload = {
+      canonicalName: 'Replay Co',
+      displayName: 'Replay Co',
+      status: 'active' as const
+    };
+
+    const first = await app.inject({
+      method: 'POST',
+      url: '/api/vendors',
+      headers,
+      payload
+    });
+    const second = await app.inject({
+      method: 'POST',
+      url: '/api/vendors',
+      headers,
+      payload
+    });
+
+    expect(first.statusCode).toBe(201);
+    expect(second.statusCode).toBe(201);
+    expect(first.json().id).toBe(second.json().id);
+  });
+
+  it('rejects idempotency key reuse with a different payload', async () => {
+    const headers = {
+      authorization: `Bearer ${tenantToken}`,
+      'x-tenant-slug': 'tenant-a',
+      'idempotency-key': 'vendor-conflict-key'
+    };
+    const first = await app.inject({
+      method: 'POST',
+      url: '/api/vendors',
+      headers,
+      payload: {
+        canonicalName: 'Conflict A',
+        displayName: 'Conflict A',
+        status: 'active'
+      }
+    });
+    const second = await app.inject({
+      method: 'POST',
+      url: '/api/vendors',
+      headers,
+      payload: {
+        canonicalName: 'Conflict B',
+        displayName: 'Conflict B',
+        status: 'active'
+      }
+    });
+
+    expect(first.statusCode).toBe(201);
+    expect(second.statusCode).toBe(409);
+    expect(second.json().error.code).toBe('IDEMPOTENCY_CONFLICT');
+  });
+
+  it('rejects vendor mutations without an idempotency key', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/vendors',
+      headers: {
+        authorization: `Bearer ${tenantToken}`,
+        'x-tenant-slug': 'tenant-a'
+      },
+      payload: {
+        canonicalName: 'No Idempotency',
+        displayName: 'No Idempotency',
+        status: 'active'
+      }
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.code).toBe('IDEMPOTENCY_KEY_REQUIRED');
   });
 });

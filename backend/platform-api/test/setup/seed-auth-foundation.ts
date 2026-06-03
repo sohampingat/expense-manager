@@ -18,6 +18,7 @@ export const permissionVendorRead = 'vendor.read';
 export const permissionVendorCreate = 'vendor.create';
 export const permissionVendorUpdate = 'vendor.update';
 export const permissionVendorStatusChange = 'vendor.status.change';
+export const permissionDelegationManage = 'identity.delegation.manage';
 
 export async function seedAuthFoundation() {
   await resetTestData();
@@ -49,7 +50,8 @@ export async function seedAuthFoundation() {
       { id: '50000000-0000-7000-8000-000000000004', code: permissionVendorRead, description: 'Read vendors' },
       { id: '50000000-0000-7000-8000-000000000005', code: permissionVendorCreate, description: 'Create vendors' },
       { id: '50000000-0000-7000-8000-000000000006', code: permissionVendorUpdate, description: 'Update vendors' },
-      { id: '50000000-0000-7000-8000-000000000007', code: permissionVendorStatusChange, description: 'Change vendor status' }
+      { id: '50000000-0000-7000-8000-000000000007', code: permissionVendorStatusChange, description: 'Change vendor status' },
+      { id: '50000000-0000-7000-8000-000000000008', code: permissionDelegationManage, description: 'Create and revoke delegations' }
     ]
   });
 
@@ -105,6 +107,11 @@ export async function seedAuthFoundation() {
         id: '70000000-0000-7000-8000-000000000007',
         roleId: '60000000-0000-7000-8000-000000000001',
         permissionId: '50000000-0000-7000-8000-000000000007'
+      },
+      {
+        id: '70000000-0000-7000-8000-000000000008',
+        roleId: '60000000-0000-7000-8000-000000000001',
+        permissionId: '50000000-0000-7000-8000-000000000008'
       }
     ]
   });

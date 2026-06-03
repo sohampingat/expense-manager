@@ -1,5 +1,14 @@
 import type { Prisma } from '@prisma/client';
 
+export interface OutboxInsertMetadata {
+  actorUserId: string | null;
+  supportMode: boolean;
+  supportModeExpiresAt: string | null;
+  supportModeReason: string | null;
+  authzVersion: string | null;
+  correlationId: string;
+}
+
 export interface OutboxRepository {
   insert(
     tx: Prisma.TransactionClient,
@@ -11,6 +20,9 @@ export interface OutboxRepository {
       eventVersion: number;
       payload: Record<string, unknown>;
       createdBy: string | null;
+      metadata: OutboxInsertMetadata;
+      correlationId: string;
+      causationId?: string | null;
     }
   ): Promise<void>;
 }
@@ -24,6 +36,9 @@ export class PrismaOutboxRepository implements OutboxRepository {
     eventVersion: number;
     payload: Record<string, unknown>;
     createdBy: string | null;
+    metadata: OutboxInsertMetadata;
+    correlationId: string;
+    causationId?: string | null;
   }) {
     await tx.outboxMessage.create({
       data: {
@@ -33,7 +48,14 @@ export class PrismaOutboxRepository implements OutboxRepository {
         eventType: input.eventType,
         eventVersion: input.eventVersion,
         payload: input.payload,
-        createdBy: input.createdBy ?? undefined
+        createdBy: input.createdBy ?? undefined,
+        metadata: {
+          ...input.metadata,
+          correlationId: input.metadata.correlationId
+        },
+        correlationId: input.correlationId,
+        causationId: input.causationId ?? undefined,
+        status: 'pending'
       }
     });
   }

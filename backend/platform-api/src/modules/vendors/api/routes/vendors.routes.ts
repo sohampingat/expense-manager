@@ -5,7 +5,11 @@ import { buildRequestHash } from '../../../../shared/idempotency/idempotency.ser
 import type { IdentityContract } from '../../../identity/contracts/identity.contract.js';
 import type { TenancyContract } from '../../../tenancy/contracts/tenancy.contract.js';
 import type { VendorsService } from '../../application/vendors.service.js';
-import type { VendorMutationIdempotency } from '../../contracts/vendors.contract.js';
+import type {
+  ChangeVendorStatusCommand,
+  UpdateVendorCommand,
+  VendorMutationIdempotency
+} from '../../contracts/vendors.contract.js';
 
 interface RegisterVendorRoutesInput {
   app: FastifyInstance;
@@ -29,7 +33,8 @@ export async function registerVendorRoutes(input: RegisterVendorRoutesInput): Pr
     )
   }, async (request) => {
     const query = request.query as { search?: string };
-    return service.list(request.ctx, { search: query.search });
+    const listInput = query.search === undefined ? {} : { search: query.search };
+    return service.list(request.ctx, listInput);
   });
 
   app.get('/api/vendors/:id', {
@@ -87,16 +92,16 @@ export async function registerVendorRoutes(input: RegisterVendorRoutesInput): Pr
     };
 
     const idem = requireVendorMutationIdempotency(request);
-    return service.update(
-      request.ctx,
-      {
-        id: params.id,
-        version: body.version,
-        displayName: body.displayName,
-        countryCode: body.countryCode
-      },
-      idem
-    );
+    const updateInput: UpdateVendorCommand = {
+      id: params.id,
+      version: body.version,
+      displayName: body.displayName
+    };
+    if (body.countryCode !== undefined) {
+      updateInput.countryCode = body.countryCode;
+    }
+
+    return service.update(request.ctx, updateInput, idem);
   });
 
   app.post('/api/vendors/:id/status', {
@@ -113,16 +118,16 @@ export async function registerVendorRoutes(input: RegisterVendorRoutesInput): Pr
     };
 
     const idem = requireVendorMutationIdempotency(request);
-    return service.changeStatus(
-      request.ctx,
-      {
-        id: params.id,
-        version: body.version,
-        status: body.status,
-        reason: body.reason
-      },
-      idem
-    );
+    const statusInput: ChangeVendorStatusCommand = {
+      id: params.id,
+      version: body.version,
+      status: body.status
+    };
+    if (body.reason !== undefined) {
+      statusInput.reason = body.reason;
+    }
+
+    return service.changeStatus(request.ctx, statusInput, idem);
   });
 }
 

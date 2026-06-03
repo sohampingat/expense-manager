@@ -116,6 +116,8 @@ export async function registerSystemRoutes(input: RegisterSystemRoutesInput): Pr
         actorContext: {
           sessionId: request.ctx.session?.sessionId ?? null,
           supportMode: request.ctx.authorization?.supportMode ?? false,
+          supportModeExpiresAt: request.ctx.authorization?.supportModeExpiresAt ?? null,
+          supportModeReason: request.ctx.authorization?.supportModeReason ?? null,
           delegatedByUserId: request.ctx.authorization?.delegatedByUserId ?? null,
           delegationId: request.ctx.authorization?.delegationId ?? null,
           authzVersion: request.ctx.authorization?.authzVersion ?? null

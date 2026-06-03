@@ -41,8 +41,10 @@ model Tenant {
   vendorStatusHistory  VendorStatusHistory[]
   businessEvents       BusinessEvent[]
   auditEvidence        AuditEvidence[]
-  outboxMessages       OutboxMessage[]
-  idempotencyKeys      IdempotencyKey[]
+  outboxMessages             OutboxMessage[]
+  inboxMessages              InboxMessage[]
+  processedExternalEvents    ProcessedExternalEvent[]
+  idempotencyKeys            IdempotencyKey[]
 
   @@map("tenants")
 }
@@ -462,6 +464,7 @@ model Vendor {
   canonicalName String    @map("canonical_name")
   displayName   String    @map("display_name")
   vendorCode    String?   @map("vendor_code")
+  /** Lifecycle: draft → pending_review → active; active ↔ suspended; active → archived; reactivation paths per policy. */
   status        String
   countryCode   String?   @map("country_code") @db.Char(2)
   createdBy     String?   @map("created_by") @db.Uuid
@@ -580,10 +583,19 @@ model OutboxMessage {
   eventType      String    @map("event_type")
   eventVersion   Int       @map("event_version")
   payload        Json      @db.JsonB
+  /** Dispatch metadata: actor user id, support mode, authzVersion, correlationId mirror, etc. */
+  metadata       Json      @default("{}") @db.JsonB
+  correlationId  String?   @map("correlation_id") @db.Uuid
+  causationId    String?   @map("causation_id") @db.Uuid
+  status         String    @default("pending")
+  nextAttemptAt  DateTime? @map("next_attempt_at") @db.Timestamptz(6)
+  processedAt    DateTime? @map("processed_at") @db.Timestamptz(6)
+  deadLetteredAt DateTime? @map("dead_lettered_at") @db.Timestamptz(6)
   createdBy      String?   @map("created_by") @db.Uuid
   updatedBy      String?   @map("updated_by") @db.Uuid
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  /** Legacy publish marker; prefer `processedAt` + `status = processed`. */
   publishedAt    DateTime? @map("published_at") @db.Timestamptz(6)
   attemptCount   Int       @default(0) @map("attempt_count")
   lastError      String?   @map("last_error")
@@ -593,9 +605,68 @@ model OutboxMessage {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([publishedAt])
+  @@index([tenantId, status, nextAttemptAt, createdAt])
   @@index([tenantId, aggregateType, aggregateId, createdAt])
   @@index([tenantId, deletedAt])
   @@map("outbox_messages")
+}
+
+model InboxMessage {
+  id               String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  source             String
+  externalEventId    String    @map("external_event_id")
+  payload            Json?     @db.JsonB
+  status             String    @default("pending")
+  receivedAt         DateTime  @default(now()) @map("received_at") @db.Timestamptz(6)
+  processedAt        DateTime? @map("processed_at") @db.Timestamptz(6)
+  result             Json?     @db.JsonB
+  failureReason      String?   @map("failure_reason")
+  lastError          String?   @map("last_error")
+  correlationId      String?   @map("correlation_id") @db.Uuid
+  causationId        String?   @map("causation_id") @db.Uuid
+  attemptCount       Int       @default(0) @map("attempt_count")
+  nextAttemptAt      DateTime? @map("next_attempt_at") @db.Timestamptz(6)
+  metadata           Json      @default("{}") @db.JsonB
+  version            Int       @default(1)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant                     Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  processedExternalEvents    ProcessedExternalEvent[]
+
+  @@unique([tenantId, source, externalEventId])
+  @@index([tenantId, status, receivedAt])
+  @@index([tenantId, deletedAt])
+  @@map("inbox_messages")
+}
+
+model ProcessedExternalEvent {
+  id               String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  source           String
+  externalEventId  String    @map("external_event_id")
+  /** applied | skipped_duplicate | no_op | failed */
+  outcome          String
+  correlationId    String?   @map("correlation_id") @db.Uuid
+  causationId      String?   @map("causation_id") @db.Uuid
+  inboxMessageId   String?   @map("inbox_message_id") @db.Uuid
+  receivedAt       DateTime  @default(now()) @map("received_at") @db.Timestamptz(6)
+  processedAt      DateTime  @default(now()) @map("processed_at") @db.Timestamptz(6)
+  metadata         Json      @default("{}") @db.JsonB
+  version          Int       @default(1)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  inboxMessage InboxMessage? @relation(fields: [inboxMessageId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@unique([tenantId, source, externalEventId])
+  @@index([tenantId, processedAt])
+  @@index([tenantId, deletedAt])
+  @@map("processed_external_events")
 }
 
 model IdempotencyKey {

@@ -92,6 +92,8 @@ maybeDescribe('authenticated tenant HTTP flow', () => {
     expect(body.principal.userId).toBe(userA);
     expect(body.authorization.permissions).toContain('system.me.read');
     expect(body.authorization.authzVersion).toBeTruthy();
+    expect(body.authorization.supportModeExpiresAt).toBeNull();
+    expect(body.authorization.supportModeReason).toBeNull();
   });
 
   it('rejects revoked sessions even with a valid JWT', async () => {
@@ -229,7 +231,8 @@ maybeDescribe('authenticated tenant HTTP flow', () => {
       headers: {
         authorization: `Bearer ${delegateToken}`,
         'x-tenant-slug': 'tenant-a',
-        'x-delegator-user-id': userA
+        'x-delegator-user-id': userA,
+        'idempotency-key': 'delegated-vendor-create-1'
       },
       payload: {
         canonicalName: 'Delegated Vendor',
@@ -247,7 +250,8 @@ maybeDescribe('authenticated tenant HTTP flow', () => {
       url: '/api/vendors',
       headers: {
         authorization: `Bearer ${tenantBToken}`,
-        'x-tenant-slug': 'tenant-b'
+        'x-tenant-slug': 'tenant-b',
+        'idempotency-key': 'tenant-b-vendor-1'
       },
       payload: {
         canonicalName: 'Tenant B Vendor',
@@ -286,5 +290,72 @@ maybeDescribe('authenticated tenant HTTP flow', () => {
     });
 
     expect(writeRes.statusCode).toBe(403);
+  });
+
+  it('rejects support mode when expiry exceeds configured maximum TTL', async () => {
+    const farFuture = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/system/me',
+      headers: {
+        authorization: `Bearer ${supportAdminToken}`,
+        'x-tenant-slug': 'tenant-a',
+        'x-support-mode': 'true',
+        'x-support-mode-expires-at': farFuture
+      }
+    });
+
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('revokes a seeded delegation and creates a replacement with audit/outbox side effects', async () => {
+    const revoke = await app.inject({
+      method: 'POST',
+      url: '/api/identity/delegations/90000000-0000-7000-8000-000000000001/revoke',
+      headers: {
+        authorization: `Bearer ${tenantAToken}`,
+        'x-tenant-slug': 'tenant-a'
+      }
+    });
+
+    expect(revoke.statusCode).toBe(200);
+
+    const starts = new Date(Date.now() - 60 * 1000).toISOString();
+    const ends = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+
+    const create = await app.inject({
+      method: 'POST',
+      url: '/api/identity/delegations',
+      headers: {
+        authorization: `Bearer ${tenantAToken}`,
+        'x-tenant-slug': 'tenant-a'
+      },
+      payload: {
+        delegateUserId: delegateUser,
+        permissions: ['vendor.read'],
+        startsAt: starts,
+        endsAt: ends
+      }
+    });
+
+    expect(create.statusCode).toBe(201);
+    const delegationId = create.json().id as string;
+
+    const { auditCount, outboxCount } = await withTenantScopeTransaction(prisma, {
+      tenantId: tenantA,
+      userId: userA,
+      isPlatformAdmin: false
+    }, async (tx) => {
+      const auditRows = await tx.auditEvidence.count({
+        where: { entityType: 'delegation', entityId: delegationId }
+      });
+      const outboxRows = await tx.outboxMessage.count({
+        where: { aggregateType: 'delegation', aggregateId: delegationId }
+      });
+      return { auditCount: auditRows, outboxCount: outboxRows };
+    });
+
+    expect(auditCount).toBeGreaterThanOrEqual(1);
+    expect(outboxCount).toBeGreaterThanOrEqual(1);
   });
 });

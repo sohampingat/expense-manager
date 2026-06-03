@@ -24,6 +24,7 @@ DECLARE
     'business_events',
     'audit_evidence',
     'outbox_messages',
+    'inbox_messages',
     'idempotency_keys'
   ];
   has_rls boolean;

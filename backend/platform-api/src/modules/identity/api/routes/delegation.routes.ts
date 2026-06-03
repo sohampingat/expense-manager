@@ -121,6 +121,23 @@ export async function registerDelegationRoutes(input: RegisterDelegationRoutesIn
         throw new AppError('USER_NOT_FOUND', 404, 'Delegate user not found in tenant');
       }
 
+      const overlapping = await tx.delegation.findFirst({
+        where: {
+          tenantId: request.ctx.tenantId!,
+          delegatorUserId,
+          delegateUserId: body.delegateUserId,
+          status: 'active',
+          deletedAt: null,
+          startsAt: { lt: endsAt },
+          endsAt: { gt: startsAt }
+        },
+        select: { id: true }
+      });
+
+      if (overlapping) {
+        throw new AppError('DELEGATION_ALREADY_ACTIVE', 409, 'An active delegation already exists for this delegator and delegate');
+      }
+
       const created = await tx.delegation.create({
         data: {
           tenantId: request.ctx.tenantId!,
