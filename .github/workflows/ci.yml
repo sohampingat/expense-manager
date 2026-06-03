@@ -78,11 +78,14 @@ jobs:
       - name: Generate Prisma Client
         run: pnpm prisma:generate
 
+      - name: Apply Base SQL (UUID v7 & Extensions)
+        run: pnpm sql:apply base
+
       - name: Migrate Database Schema
         run: pnpm prisma:db:push
 
-      - name: Apply RLS Policies and SQL functions
-        run: pnpm sql:apply
+      - name: Apply RLS Policies and Triggers
+        run: pnpm sql:apply remaining
 
       - name: Build Platform API
         run: pnpm build
