@@ -63,14 +63,14 @@ jobs:
       - name: Build Demo Java Project
         run: mvn clean compile -f demo/pom.xml
 
+      - name: Install pnpm
+        run: npm i -g pnpm@9.12.0
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'npm'
-
-      - name: Install pnpm
-        run: npm i -g pnpm@9.12.0
+          cache: 'pnpm'
 
       - name: Install Root Dependencies
         run: pnpm install --frozen-lockfile
