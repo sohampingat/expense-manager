@@ -139,7 +139,16 @@ export async function registerSystemRoutes(input: RegisterSystemRoutesInput): Pr
           tenantId: request.ctx.tenantId,
           correlationId: request.ctx.correlationId
         },
-        createdBy: request.ctx.principal?.userId ?? null
+        createdBy: request.ctx.principal?.userId ?? null,
+        metadata: {
+          actorUserId: request.ctx.principal?.userId ?? null,
+          supportMode: request.ctx.authorization?.supportMode ?? false,
+          supportModeExpiresAt: request.ctx.authorization?.supportModeExpiresAt ?? null,
+          supportModeReason: request.ctx.authorization?.supportModeReason ?? null,
+          authzVersion: request.ctx.authorization?.authzVersion ?? null,
+          correlationId: request.ctx.correlationId
+        },
+        correlationId: request.ctx.correlationId
       });
 
       const response = {

@@ -52,10 +52,10 @@ export class PrismaBusinessEventRepository implements BusinessEventRepository {
         streamId: input.streamId,
         eventType: input.eventType,
         eventVersion: input.eventVersion,
-        payload: input.payload,
+        payload: input.payload as Prisma.InputJsonValue,
         payloadHash: input.payloadHash,
-        actorUserId: input.actorUserId ?? undefined,
-        causationId: input.causationId ?? undefined,
+        actorUserId: input.actorUserId ?? null,
+        causationId: input.causationId ?? null,
         correlationId: input.correlationId,
         seqNo: BigInt((latest?.seqNo ?? 0n) + 1n)
       }

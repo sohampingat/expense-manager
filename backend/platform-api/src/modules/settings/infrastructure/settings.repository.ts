@@ -1,5 +1,4 @@
 import type { Prisma } from '@prisma/client';
-import type { VendorPolicyBundle } from '../contracts/vendor-policy.contract.js';
 import { SETTINGS_VENDOR_CATEGORY, type VendorSettingKey } from '../../settings/domain/settings.keys.js';
 
 export interface TenantSettingRow {
@@ -48,7 +47,7 @@ export class SettingsRepository {
         where: { id: existing.id, version: existing.version },
         data: {
           value: input.value as object,
-          updatedBy: input.updatedBy ?? undefined,
+          updatedBy: input.updatedBy ?? null,
           version: { increment: 1 }
         }
       });
@@ -61,8 +60,8 @@ export class SettingsRepository {
         category: SETTINGS_VENDOR_CATEGORY,
         key: input.key,
         value: input.value as object,
-        createdBy: input.updatedBy ?? undefined,
-        updatedBy: input.updatedBy ?? undefined
+        createdBy: input.updatedBy ?? null,
+        updatedBy: input.updatedBy ?? null
       }
     });
   }

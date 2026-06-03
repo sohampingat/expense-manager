@@ -66,7 +66,7 @@ export class PrismaIdempotencyRepository implements IdempotencyRepository {
         requestPath: input.requestPath,
         requestHash: input.requestHash,
         status: 'in_progress',
-        createdBy: input.createdBy ?? undefined
+        createdBy: input.createdBy ?? null
       }
     });
   }
@@ -86,8 +86,8 @@ export class PrismaIdempotencyRepository implements IdempotencyRepository {
       data: {
         status: 'completed',
         responseStatusCode: input.responseStatusCode,
-        responseBody: input.responseBody,
-        updatedBy: input.updatedBy ?? undefined,
+        responseBody: input.responseBody as Prisma.InputJsonValue,
+        updatedBy: input.updatedBy ?? null,
         version: { increment: 1 }
       }
     });

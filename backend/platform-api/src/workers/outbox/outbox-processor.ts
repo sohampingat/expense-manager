@@ -120,16 +120,24 @@ export async function processOutboxMessage(
       const actor = buildActorFromOutbox(row);
       await runWorkerTransaction(prisma, {
         tenantId: row.tenantId,
-        actor,
+        asyncActor: {
+          kind: 'replay',
+          originalOutboxMessageId: row.id,
+          actorUserId: actor.userId
+        },
+        rls: {
+          userId: actor.userId,
+          isPlatformAdmin: actor.isPlatformAdmin
+        },
         correlationId
-      }, async (tx) => {
+      }, async (workerCtx) => {
         await dispatchRegisteredOutboxEvent({
-          tx,
+          tx: workerCtx.tx,
           message: row,
           log: logger
         });
 
-        await tx.outboxMessage.update({
+        await workerCtx.tx.outboxMessage.update({
           where: { id: row.id },
           data: {
             status: 'processed',
@@ -152,16 +160,17 @@ export async function processOutboxMessage(
 
       await runWorkerTransaction(prisma, {
         tenantId: row.tenantId,
-        actor: {
-          kind: 'system',
-          tenantId: row.tenantId,
+        asyncActor: {
+          kind: 'system'
+        },
+        rls: {
           userId: null,
           isPlatformAdmin: true
         },
         correlationId
-      }, async (tx) => {
+      }, async (workerCtx) => {
         if (dead || nextDelay === null) {
-          await tx.outboxMessage.update({
+          await workerCtx.tx.outboxMessage.update({
             where: { id: row.id },
             data: {
               status: 'dead_letter',
@@ -171,7 +180,7 @@ export async function processOutboxMessage(
             }
           });
         } else {
-          await tx.outboxMessage.update({
+          await workerCtx.tx.outboxMessage.update({
             where: { id: row.id },
             data: {
               status: 'failed',

@@ -39,13 +39,13 @@ export class PrismaAuditRepository implements AuditRepository {
         entityType: input.entityType,
         entityId: input.entityId,
         actionType: input.actionType,
-        actorUserId: input.actorUserId ?? undefined,
-        actorContext: input.actorContext,
+        actorUserId: input.actorUserId ?? null,
+        actorContext: input.actorContext as Prisma.InputJsonValue,
         sourceChannel: input.sourceChannel,
-        evidence: input.evidence,
+        evidence: input.evidence as Prisma.InputJsonValue,
         correlationId: input.correlationId,
-        beforeHash: input.beforeHash ?? undefined,
-        afterHash: input.afterHash ?? undefined
+        beforeHash: input.beforeHash ?? null,
+        afterHash: input.afterHash ?? null
       }
     });
   }

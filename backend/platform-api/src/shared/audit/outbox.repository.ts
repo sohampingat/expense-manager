@@ -47,14 +47,14 @@ export class PrismaOutboxRepository implements OutboxRepository {
         aggregateId: input.aggregateId,
         eventType: input.eventType,
         eventVersion: input.eventVersion,
-        payload: input.payload,
-        createdBy: input.createdBy ?? undefined,
+        payload: input.payload as Prisma.InputJsonValue,
+        createdBy: input.createdBy ?? null,
         metadata: {
           ...input.metadata,
           correlationId: input.metadata.correlationId
         },
         correlationId: input.correlationId,
-        causationId: input.causationId ?? undefined,
+        causationId: input.causationId ?? null,
         status: 'pending'
       }
     });

@@ -8,7 +8,7 @@ export default fp(async (app) => {
   const isPemKey = config.JWT_PRIVATE_KEY.includes('BEGIN');
   const algorithm = isPemKey ? 'RS256' : 'HS256';
 
-  await app.register(fastifyJwt, {
+  await app.register(fastifyJwt as any, {
     secret: isPemKey
       ? {
           private: config.JWT_PRIVATE_KEY,

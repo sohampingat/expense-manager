@@ -185,7 +185,16 @@ export async function registerDelegationRoutes(input: RegisterDelegationRoutesIn
         eventType: 'identity.delegation.created',
         eventVersion: 1,
         payload: { delegation: created },
-        createdBy: delegatorUserId
+        createdBy: delegatorUserId,
+        metadata: {
+          actorUserId: request.ctx.principal?.userId ?? null,
+          supportMode: request.ctx.authorization?.supportMode ?? false,
+          supportModeExpiresAt: request.ctx.authorization?.supportModeExpiresAt ?? null,
+          supportModeReason: request.ctx.authorization?.supportModeReason ?? null,
+          authzVersion: request.ctx.authorization?.authzVersion ?? null,
+          correlationId: request.ctx.correlationId
+        },
+        correlationId: request.ctx.correlationId
       });
 
       return created;
@@ -278,7 +287,16 @@ export async function registerDelegationRoutes(input: RegisterDelegationRoutesIn
         eventType: 'identity.delegation.revoked',
         eventVersion: 1,
         payload: { delegation: updated },
-        createdBy: delegatorUserId
+        createdBy: delegatorUserId,
+        metadata: {
+          actorUserId: request.ctx.principal?.userId ?? null,
+          supportMode: request.ctx.authorization?.supportMode ?? false,
+          supportModeExpiresAt: request.ctx.authorization?.supportModeExpiresAt ?? null,
+          supportModeReason: request.ctx.authorization?.supportModeReason ?? null,
+          authzVersion: request.ctx.authorization?.authzVersion ?? null,
+          correlationId: request.ctx.correlationId
+        },
+        correlationId: request.ctx.correlationId
       });
 
       return updated;

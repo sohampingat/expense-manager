@@ -117,11 +117,11 @@ export class PrismaVendorRepository implements VendorRepository {
         tenantId: input.tenantId,
         canonicalName: input.canonicalName,
         displayName: input.displayName,
-        vendorCode: input.vendorCode ?? undefined,
+        vendorCode: input.vendorCode ?? null,
         status: input.status,
-        countryCode: input.countryCode ?? undefined,
-        createdBy: input.createdBy ?? undefined,
-        updatedBy: input.createdBy ?? undefined
+        countryCode: input.countryCode ?? null,
+        createdBy: input.createdBy ?? null,
+        updatedBy: input.createdBy ?? null
       },
       select: {
         id: true,
@@ -152,7 +152,7 @@ export class PrismaVendorRepository implements VendorRepository {
       data: {
         displayName: input.displayName,
         countryCode: input.countryCode ?? null,
-        updatedBy: input.updatedBy ?? undefined,
+        updatedBy: input.updatedBy ?? null,
         version: { increment: 1 }
       }
     });
@@ -190,7 +190,7 @@ export class PrismaVendorRepository implements VendorRepository {
       },
       data: {
         status: input.status,
-        updatedBy: input.updatedBy ?? undefined,
+        updatedBy: input.updatedBy ?? null,
         version: { increment: 1 }
       }
     });
@@ -226,8 +226,8 @@ export class PrismaVendorRepository implements VendorRepository {
         tenantId: input.tenantId,
         vendorId: input.vendorId,
         status: input.status,
-        reason: input.reason ?? undefined,
-        changedBy: input.changedBy ?? undefined
+        reason: input.reason ?? null,
+        changedBy: input.changedBy ?? null
       }
     });
   }

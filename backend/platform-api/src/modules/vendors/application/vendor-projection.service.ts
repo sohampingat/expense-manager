@@ -20,7 +20,7 @@ export class VendorProjectionService {
         externalEventId: externalId,
         payload: ctx.message.payload as object,
         status: 'pending',
-        correlationId: ctx.message.correlationId ?? undefined,
+        correlationId: ctx.message.correlationId ?? null,
         metadata: {
           outboxEventType: ctx.message.eventType,
           aggregateId: ctx.message.aggregateId

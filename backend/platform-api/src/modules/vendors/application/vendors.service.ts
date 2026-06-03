@@ -246,7 +246,16 @@ export class VendorsService {
         actionType: input.actionType,
         after: input.after
       },
-      createdBy: ctx.principal?.userId ?? null
+      createdBy: ctx.principal?.userId ?? null,
+      metadata: {
+        actorUserId: ctx.principal?.userId ?? null,
+        supportMode: ctx.authorization?.supportMode ?? false,
+        supportModeExpiresAt: ctx.authorization?.supportModeExpiresAt ?? null,
+        supportModeReason: ctx.authorization?.supportModeReason ?? null,
+        authzVersion: ctx.authorization?.authzVersion ?? null,
+        correlationId: ctx.correlationId
+      },
+      correlationId: ctx.correlationId
     });
 
     await this.events.append(tx, {
