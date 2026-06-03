@@ -12,10 +12,11 @@
     "prisma:db:push": "prisma db push --schema prisma/schema.prisma --skip-generate",
     "prisma:migrate:dev": "prisma migrate dev --schema prisma/schema.prisma",
     "prisma:migrate:deploy": "prisma migrate deploy --schema prisma/schema.prisma",
-    "sql:apply": "bash scripts/run-sql-pack.sh"
+    "sql:apply": "node scripts/apply-sql.js"
   },
   "devDependencies": {
     "@types/node": "^22.10.1",
+    "pg": "^8.21.0",
     "prisma": "^5.22.0",
     "typescript": "^5.6.3"
   },

@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+.git
+.github
+dist
+build
+.next
+.vercel
+*.log
+.env
+.env.*
+.DS_Store
