@@ -1,5 +1,6 @@
 const state = {
   session: null,
+  token: null,
   users: [],
   expenses: [],
   selectedExpenseId: null,
@@ -23,6 +24,10 @@ const api = async (path, options = {}) => {
   const headers = { ...(options.headers || {}) };
   if (!(options.body instanceof FormData) && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
+  }
+  // Attach JWT if we have one
+  if (state.token && !headers['Authorization']) {
+    headers['Authorization'] = `Bearer ${state.token}`;
   }
 
   const response = await fetch(path, {
@@ -312,10 +317,13 @@ document.getElementById('login-form').addEventListener('submit', async (event) =
   const data = formToObject(form);
 
   try {
-    state.session = await api('/api/auth/login', {
+    const result = await api('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(data),
     });
+
+    state.token = result.token;
+    state.session = result;
 
     showToast(`Logged in as ${state.session.user.role}.`);
     await refreshAll();
@@ -345,10 +353,13 @@ document.querySelector('.quick-login').addEventListener('click', async (event) =
     const password = prompt(`Enter password for ${candidate.email}`, 'Password123');
     if (!password) return;
 
-    state.session = await api('/api/auth/login', {
+    const result = await api('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email: candidate.email, password }),
     });
+
+    state.token = result.token;
+    state.session = result;
 
     showToast(`Switched to ${role} session.`);
     await refreshAll();

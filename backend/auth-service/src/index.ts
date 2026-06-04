@@ -5,8 +5,17 @@ import dotenv from 'dotenv';
 import { Pool } from 'pg';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { requireAuth, requireOrgAccess } from './middleware/auth';
+import type { AuthenticatedRequest } from './middleware/auth';
 
 dotenv.config();
+
+// Fail fast: JWT_SECRET must be explicitly configured. No fallback to a known string.
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  console.error('FATAL: JWT_SECRET environment variable is not set. Refusing to start.');
+  process.exit(1);
+}
 
 const app = express();
 app.use(express.json());
@@ -14,7 +23,6 @@ app.use(cors());
 app.use(morgan('dev'));
 
 const PORT = process.env.PORT || 4001;
-const JWT_SECRET = process.env.JWT_SECRET || 'supersecretkey';
 
 const pool = new Pool({
   user: process.env.DB_USER,
@@ -163,12 +171,16 @@ app.post('/api/auth/login', async (req, res) => {
     }
 });
 
-app.get('/api/auth/users', async (req, res) => {
+app.get('/api/auth/users', requireAuth, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
     const orgId = Number(req.query.orgId);
 
     if (Number.isNaN(orgId)) {
         return res.status(400).json({ error: 'orgId is required' });
     }
+
+    // Enforce: authenticated user may only list users within their own org.
+    if (!requireOrgAccess(authReq, res, orgId)) return;
 
     try {
         const result = await pool.query(
@@ -185,11 +197,20 @@ app.get('/api/auth/users', async (req, res) => {
     }
 });
 
-app.post('/api/auth/users', async (req, res) => {
-    const { orgId, name, email, password, role } = req.body;
+app.post('/api/auth/users', requireAuth, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
 
-    if (!orgId || !name || !email || !password || !role) {
-        return res.status(400).json({ error: 'orgId, name, email, password, and role are required' });
+    // orgId must come from the verified JWT — never trust the request body for this.
+    const orgId = authReq.user.orgId;
+    const { name, email, password, role } = req.body;
+
+    // Only admins may create users within the org.
+    if (authReq.user.role !== 'admin') {
+        return res.status(403).json({ error: 'Only org admins can create users' });
+    }
+
+    if (!name || !email || !password || !role) {
+        return res.status(400).json({ error: 'name, email, password, and role are required' });
     }
 
     try {

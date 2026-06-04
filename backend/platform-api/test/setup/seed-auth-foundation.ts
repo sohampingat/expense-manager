@@ -19,6 +19,11 @@ export const permissionVendorCreate = 'vendor.create';
 export const permissionVendorUpdate = 'vendor.update';
 export const permissionVendorStatusChange = 'vendor.status.change';
 export const permissionDelegationManage = 'identity.delegation.manage';
+export const permissionExpenseRead = 'expense.read';
+export const permissionExpenseCreate = 'expense.create';
+export const permissionExpenseUpdate = 'expense.update';
+export const permissionExpenseSubmit = 'expense.submit';
+export const permissionExpenseApprove = 'expense.approve';
 
 export async function seedAuthFoundation() {
   await resetTestData();
@@ -51,7 +56,12 @@ export async function seedAuthFoundation() {
       { id: '50000000-0000-7000-8000-000000000005', code: permissionVendorCreate, description: 'Create vendors' },
       { id: '50000000-0000-7000-8000-000000000006', code: permissionVendorUpdate, description: 'Update vendors' },
       { id: '50000000-0000-7000-8000-000000000007', code: permissionVendorStatusChange, description: 'Change vendor status' },
-      { id: '50000000-0000-7000-8000-000000000008', code: permissionDelegationManage, description: 'Create and revoke delegations' }
+      { id: '50000000-0000-7000-8000-000000000008', code: permissionDelegationManage, description: 'Create and revoke delegations' },
+      { id: '50000000-0000-7000-8000-000000000009', code: permissionExpenseRead, description: 'Read expenses' },
+      { id: '50000000-0000-7000-8000-000000000010', code: permissionExpenseCreate, description: 'Create expenses' },
+      { id: '50000000-0000-7000-8000-000000000011', code: permissionExpenseUpdate, description: 'Update expenses' },
+      { id: '50000000-0000-7000-8000-000000000012', code: permissionExpenseSubmit, description: 'Submit expenses' },
+      { id: '50000000-0000-7000-8000-000000000013', code: permissionExpenseApprove, description: 'Approve expenses' }
     ]
   });
 
@@ -112,6 +122,31 @@ export async function seedAuthFoundation() {
         id: '70000000-0000-7000-8000-000000000008',
         roleId: '60000000-0000-7000-8000-000000000001',
         permissionId: '50000000-0000-7000-8000-000000000008'
+      },
+      {
+        id: '70000000-0000-7000-8000-000000000009',
+        roleId: '60000000-0000-7000-8000-000000000001',
+        permissionId: '50000000-0000-7000-8000-000000000009'
+      },
+      {
+        id: '70000000-0000-7000-8000-000000000010',
+        roleId: '60000000-0000-7000-8000-000000000001',
+        permissionId: '50000000-0000-7000-8000-000000000010'
+      },
+      {
+        id: '70000000-0000-7000-8000-000000000011',
+        roleId: '60000000-0000-7000-8000-000000000001',
+        permissionId: '50000000-0000-7000-8000-000000000011'
+      },
+      {
+        id: '70000000-0000-7000-8000-000000000012',
+        roleId: '60000000-0000-7000-8000-000000000001',
+        permissionId: '50000000-0000-7000-8000-000000000012'
+      },
+      {
+        id: '70000000-0000-7000-8000-000000000013',
+        roleId: '60000000-0000-7000-8000-000000000001',
+        permissionId: '50000000-0000-7000-8000-000000000013'
       }
     ]
   });

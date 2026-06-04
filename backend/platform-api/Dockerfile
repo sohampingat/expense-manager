@@ -14,7 +14,7 @@ RUN pnpm --filter @expense-manager/platform-api build
 
 FROM node:22-alpine AS runtime
 WORKDIR /app
-RUN apk add --no-cache postgresql-client
+RUN apk add --no-cache postgresql-client openssl libc6-compat
 RUN addgroup -S app && adduser -S app -G app
 RUN corepack enable
 
@@ -25,6 +25,8 @@ COPY --from=build /app/backend/platform-api/dist ./backend/platform-api/dist
 COPY --from=build /app/backend/platform-api/package.json ./backend/platform-api/package.json
 COPY --from=build /app/prisma ./prisma
 COPY --from=build /app/scripts ./scripts
+
+RUN chown -R app:app /app
 
 USER app
 EXPOSE 4010

@@ -31,19 +31,17 @@ export class PrismaBusinessEventRepository implements BusinessEventRepository {
     causationId: string | null;
     correlationId: string;
   }) {
-    const latest = await tx.businessEvent.findFirst({
-      where: {
-        tenantId: input.tenantId,
-        streamType: input.streamType,
-        streamId: input.streamId
-      },
-      orderBy: {
-        seqNo: 'desc'
-      },
-      select: {
-        seqNo: true
-      }
-    });
+    /**
+     * FIX (BUG-001): Use DB-backed per-stream sequence instead of application-level
+     * findFirst+1 which was prone to race conditions under concurrent writes.
+     * `next_business_event_seq` lazily creates a PostgreSQL sequence per (streamType, streamId)
+     * pair and returns nextval() atomically — no duplicates under concurrency.
+     */
+    const [seqResult] = await tx.$queryRaw<[{ next_business_event_seq: bigint }]>`
+      SELECT next_business_event_seq(${input.streamType}::text, ${input.streamId}::text)
+    `;
+
+    const seqNo = seqResult.next_business_event_seq;
 
     await tx.businessEvent.create({
       data: {
@@ -57,7 +55,7 @@ export class PrismaBusinessEventRepository implements BusinessEventRepository {
         actorUserId: input.actorUserId ?? null,
         causationId: input.causationId ?? null,
         correlationId: input.correlationId,
-        seqNo: BigInt((latest?.seqNo ?? 0n) + 1n)
+        seqNo
       }
     });
   }

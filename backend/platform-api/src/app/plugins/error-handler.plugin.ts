@@ -21,6 +21,21 @@ export default fp(async (app) => {
       return;
     }
 
+    // Handle standard Fastify / HTTP errors (e.g., validation, JWT auth errors)
+    const err = error as any;
+    const statusCode = err.statusCode || 500;
+    if (statusCode < 500) {
+      logger.warn({ err: error }, 'request validation or auth error');
+      reply.status(statusCode).send({
+        error: {
+          code: err.code || 'BAD_REQUEST',
+          message: err.message,
+          correlationId: request.ctx?.correlationId
+        }
+      });
+      return;
+    }
+
     logger.error({ err: error }, 'unhandled error');
     reply.status(500).send({
       error: {

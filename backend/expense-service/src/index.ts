@@ -7,6 +7,8 @@ import morgan from 'morgan';
 import multer from 'multer';
 import path from 'path';
 import { Pool, PoolClient } from 'pg';
+import { requireAuth } from './middleware/auth';
+import type { AuthenticatedRequest } from './middleware/auth';
 
 dotenv.config();
 
@@ -296,15 +298,20 @@ app.get('/health', async (_req, res) => {
   }
 });
 
-app.get('/api/expenses', async (_req, res) => {
+app.get('/api/expenses', requireAuth, async (req, res) => {
+  const authReq = req as AuthenticatedRequest;
+  const orgId = authReq.user.orgId;
+
   try {
     const result = await pool.query(
       `SELECT id, org_id, user_id, vendor_name, vendor_gstin, invoice_no, invoice_date,
               total_amount, taxable_amount, status, category, description, expense_type,
               payment_mode, itc_status, is_rcm, submitted_at, approved_at, created_at
        FROM expenses
+       WHERE org_id = $1
        ORDER BY created_at DESC
-       LIMIT 100`
+       LIMIT 100`,
+      [orgId]
     );
 
     res.json({ expenses: result.rows });
@@ -313,7 +320,8 @@ app.get('/api/expenses', async (_req, res) => {
   }
 });
 
-app.get('/api/expenses/:id', async (req, res) => {
+app.get('/api/expenses/:id', requireAuth, async (req, res) => {
+  const authReq = req as AuthenticatedRequest;
   const expenseId = Number(req.params.id);
 
   if (Number.isNaN(expenseId)) {
@@ -333,6 +341,11 @@ app.get('/api/expenses/:id', async (req, res) => {
 
     if (expenseResult.rows.length === 0) {
       return res.status(404).json({ error: 'Expense not found' });
+    }
+
+    // Tenant isolation: verified user may only see their own org's expenses.
+    if (expenseResult.rows[0].org_id !== authReq.user.orgId) {
+      return res.status(403).json({ error: 'Forbidden' });
     }
 
     const approvalStepsResult = await pool.query(
@@ -377,10 +390,14 @@ app.get('/api/expenses/:id', async (req, res) => {
   }
 });
 
-app.post('/api/expenses', async (req, res) => {
+app.post('/api/expenses', requireAuth, async (req, res) => {
+  const authReq = req as AuthenticatedRequest;
+
+  // userId and orgId come from the verified JWT — never trust the request body.
+  const userId = authReq.user.id;
+  const orgId = authReq.user.orgId;
+
   const {
-    userId,
-    orgId,
     vendorName,
     vendorGstin,
     invoiceNo,
@@ -394,8 +411,8 @@ app.post('/api/expenses', async (req, res) => {
     isRcm,
   } = req.body;
 
-  if (!userId || !orgId || !totalAmount || !taxableAmount) {
-    return res.status(400).json({ error: 'userId, orgId, totalAmount, and taxableAmount are required' });
+  if (!totalAmount || !taxableAmount) {
+    return res.status(400).json({ error: 'totalAmount and taxableAmount are required' });
   }
 
   try {
@@ -438,17 +455,19 @@ app.post('/api/expenses', async (req, res) => {
   }
 });
 
-app.post('/api/invoices/upload', upload.single('invoice'), async (req, res) => {
+app.post('/api/invoices/upload', requireAuth, upload.single('invoice'), async (req, res) => {
+  const authReq = req as AuthenticatedRequest;
   const expenseId = Number(req.body.expenseId);
-  const orgId = Number(req.body.orgId);
-  const actorId = Number(req.body.actorId);
+  // actorId and orgId from JWT — never from request body
+  const orgId = authReq.user.orgId;
+  const actorId = authReq.user.id;
 
   if (!req.file) {
     return res.status(400).json({ error: 'Invoice file is required' });
   }
 
-  if (Number.isNaN(expenseId) || Number.isNaN(orgId) || Number.isNaN(actorId)) {
-    return res.status(400).json({ error: 'expenseId, orgId, and actorId are required' });
+  if (Number.isNaN(expenseId)) {
+    return res.status(400).json({ error: 'expenseId is required' });
   }
 
   const client = await pool.connect();
@@ -554,7 +573,7 @@ app.post('/api/invoices/upload', upload.single('invoice'), async (req, res) => {
   }
 });
 
-app.get('/api/invoices/:id/file', async (req, res) => {
+app.get('/api/invoices/:id/file', requireAuth, async (req, res) => {
   const invoiceId = Number(req.params.id);
 
   if (Number.isNaN(invoiceId)) {
@@ -590,9 +609,11 @@ app.get('/api/invoices/:id/file', async (req, res) => {
   }
 });
 
-app.post('/api/expenses/:id/submit', async (req, res) => {
+app.post('/api/expenses/:id/submit', requireAuth, async (req, res) => {
+  const authReq = req as AuthenticatedRequest;
   const expenseId = Number(req.params.id);
-  const actorId = Number(req.body.actorId);
+  // actorId from JWT — never from request body
+  const actorId = authReq.user.id;
   const submissionComment =
     typeof req.body.comment === 'string' && req.body.comment.trim().length > 0
       ? req.body.comment.trim()
@@ -602,9 +623,7 @@ app.post('/api/expenses/:id/submit', async (req, res) => {
     return res.status(400).json({ error: 'Invalid expense id' });
   }
 
-  if (Number.isNaN(actorId)) {
-    return res.status(400).json({ error: 'actorId is required' });
-  }
+  // actorId is derived from JWT, always valid at this point
 
   const client = await pool.connect();
 
@@ -625,6 +644,12 @@ app.post('/api/expenses/:id/submit', async (req, res) => {
     }
 
     const expense = expenseResult.rows[0];
+
+    // Tenant isolation: caller may only submit expenses belonging to their org.
+    if (expense.org_id !== (req as AuthenticatedRequest).user.orgId) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'Forbidden' });
+    }
 
     if (expense.status !== 'draft' && expense.status !== 'needs_correction') {
       await client.query('ROLLBACK');
@@ -711,12 +736,10 @@ app.post('/api/expenses/:id/submit', async (req, res) => {
   }
 });
 
-app.get('/api/approvals/pending', async (req, res) => {
-  const approverId = Number(req.query.approverId);
-
-  if (Number.isNaN(approverId)) {
-    return res.status(400).json({ error: 'approverId is required' });
-  }
+app.get('/api/approvals/pending', requireAuth, async (req, res) => {
+  const authReq = req as AuthenticatedRequest;
+  // approverId from JWT — not from query param (prevents impersonation)
+  const approverId = authReq.user.id;
 
   try {
     const actor = await getActorContext(pool, approverId);
@@ -756,17 +779,19 @@ app.get('/api/approvals/pending', async (req, res) => {
   }
 });
 
-app.post('/api/expenses/:id/approvals', async (req, res) => {
+app.post('/api/expenses/:id/approvals', requireAuth, async (req, res) => {
+  const authReq = req as AuthenticatedRequest;
   const expenseId = Number(req.params.id);
-  const actorId = Number(req.body.actorId);
+  // actorId from JWT — prevents caller from impersonating another user
+  const actorId = authReq.user.id;
   const action = String(req.body.action || '').toLowerCase();
   const comments =
     typeof req.body.comments === 'string' && req.body.comments.trim().length > 0
       ? req.body.comments.trim()
       : null;
 
-  if (Number.isNaN(expenseId) || Number.isNaN(actorId)) {
-    return res.status(400).json({ error: 'expense id and actorId are required' });
+  if (Number.isNaN(expenseId)) {
+    return res.status(400).json({ error: 'expense id is required' });
   }
 
   if (!['approve', 'reject'].includes(action)) {
@@ -828,6 +853,16 @@ app.post('/api/expenses/:id/approvals', async (req, res) => {
     }
 
     const step = stepResult.rows[0];
+
+    // Self-approval guard: the user who created the expense cannot approve their own step.
+    const expenseOwnerResult = await client.query(
+      `SELECT user_id FROM expenses WHERE id = $1`,
+      [expenseId]
+    );
+    if (expenseOwnerResult.rows[0]?.user_id === actorId) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'You cannot approve your own expense' });
+    }
 
     const priorPendingResult = await client.query(
       `SELECT 1
