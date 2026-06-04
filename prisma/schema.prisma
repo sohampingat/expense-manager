@@ -6,6 +6,7 @@ datasource db {
 
 generator client {
   provider = "prisma-client-js"
+  output   = "../backend/platform-api/node_modules/.prisma/client"
 }
 
 model Tenant {
@@ -45,6 +46,13 @@ model Tenant {
   inboxMessages              InboxMessage[]
   processedExternalEvents    ProcessedExternalEvent[]
   idempotencyKeys            IdempotencyKey[]
+  expenses             Expense[]
+  expenseLines         ExpenseLine[]
+  invoices             Invoice[]
+  invoiceExtractions   InvoiceExtraction[]
+  gstLedgerEntries     GstLedgerEntry[]
+  approvalSteps        ApprovalStep[]
+  approvalActions      ApprovalAction[]
 
   @@map("tenants")
 }
@@ -141,6 +149,7 @@ model User {
   email         String    @db.Citext
   displayName   String    @map("display_name")
   employeeCode  String?   @map("employee_code")
+  passwordHash  String?   @map("password_hash")
   status        String
   lastLoginAt   DateTime? @map("last_login_at") @db.Timestamptz(6)
   createdBy     String?   @map("created_by") @db.Uuid
@@ -158,6 +167,9 @@ model User {
   employeeProfile   EmployeeProfile?
   reportingAsEmp    ReportingManager[] @relation("reporting_employee")
   reportingAsMgr    ReportingManager[] @relation("reporting_manager")
+  expenses          Expense[]
+  approvalSteps     ApprovalStep[]
+  approvalActions   ApprovalAction[]
 
   @@unique([tenantId, email])
   @@unique([tenantId, employeeCode])
@@ -693,4 +705,194 @@ model IdempotencyKey {
   @@index([tenantId, status, createdAt])
   @@index([tenantId, deletedAt])
   @@map("idempotency_keys")
+}
+
+model Expense {
+  id                String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  vendorName        String?   @map("vendor_name")
+  vendorGstin       String?   @map("vendor_gstin")
+  invoiceNo         String?   @map("invoice_no")
+  invoiceDate       DateTime? @map("invoice_date") @db.Date
+  totalAmount       Decimal   @map("total_amount") @db.Decimal(15, 2)
+  taxableAmount     Decimal   @map("taxable_amount") @db.Decimal(15, 2)
+  currency          String    @default("INR") @map("currency")
+  status            String    @default("draft") @map("status")
+  category          String?   @map("category")
+  description       String?   @map("description")
+  receiptUrl        String?   @map("receipt_url")
+  expenseType       String    @default("business") @map("expense_type")
+  paymentMode       String?   @map("payment_mode")
+  itcStatus         String    @default("provisional") @map("itc_status")
+  isRcm             Boolean   @default(false) @map("is_rcm")
+  submissionComment String?   @map("submission_comment")
+  submittedAt       DateTime? @map("submitted_at") @db.Timestamptz(6)
+  approvedAt        DateTime? @map("approved_at") @db.Timestamptz(6)
+  createdBy         String?   @map("created_by") @db.Uuid
+  updatedBy         String?   @map("updated_by") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version           Int       @default(1)
+  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant            Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  user              User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  expenseLines      ExpenseLine[]
+  invoices          Invoice[]
+  gstLedgerEntries  GstLedgerEntry[]
+  approvalSteps     ApprovalStep[]
+  approvalActions   ApprovalAction[]
+
+  @@unique([tenantId, vendorGstin, invoiceNo, invoiceDate])
+  @@index([tenantId, status])
+  @@index([tenantId, userId])
+  @@index([tenantId, deletedAt])
+  @@map("expenses")
+}
+
+model ExpenseLine {
+  id            String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  expenseId     String   @map("expense_id") @db.Uuid
+  description   String
+  quantity      Decimal  @db.Decimal(15, 4)
+  taxableAmount Decimal  @map("taxable_amount") @db.Decimal(15, 2)
+  gstRate       Decimal  @map("gst_rate") @db.Decimal(5, 2)
+  cgstAmount    Decimal  @default(0) @map("cgst_amount") @db.Decimal(15, 2)
+  sgstAmount    Decimal  @default(0) @map("sgst_amount") @db.Decimal(15, 2)
+  igstAmount    Decimal  @default(0) @map("igst_amount") @db.Decimal(15, 2)
+  cessAmount    Decimal  @default(0) @map("cess_amount") @db.Decimal(15, 2)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version       Int      @default(1)
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  expense       Expense  @relation(fields: [expenseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([tenantId, expenseId])
+  @@index([tenantId, deletedAt])
+  @@map("expense_lines")
+}
+
+model Invoice {
+  id               String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  expenseId        String   @map("expense_id") @db.Uuid
+  storageKey       String   @map("storage_key")
+  originalFileName String   @map("original_file_name")
+  contentType      String   @map("content_type")
+  fileHash         String   @map("file_hash")
+  ocrStatus        String   @default("uploaded") @map("ocr_status")
+  extractedAt      DateTime? @map("extracted_at") @db.Timestamptz(6)
+  reviewedAt       DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version          Int      @default(1)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant             Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  expense            Expense             @relation(fields: [expenseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  invoiceExtractions InvoiceExtraction[]
+
+  @@index([tenantId, expenseId])
+  @@index([tenantId, deletedAt])
+  @@map("invoices")
+}
+
+model InvoiceExtraction {
+  id                   String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId             String   @map("tenant_id") @db.Uuid
+  invoiceId            String   @map("invoice_id") @db.Uuid
+  extractedVendorName  String?  @map("extracted_vendor_name")
+  extractedVendorGstin String?  @map("extracted_vendor_gstin")
+  extractedInvoiceNo   String?  @map("extracted_invoice_no")
+  extractedInvoiceDate DateTime? @map("extracted_invoice_date") @db.Date
+  taxableAmount        Decimal? @map("taxable_amount") @db.Decimal(15, 2)
+  cgstAmount           Decimal? @default(0) @map("cgst_amount") @db.Decimal(15, 2)
+  sgstAmount           Decimal? @default(0) @map("sgst_amount") @db.Decimal(15, 2)
+  igstAmount           Decimal? @default(0) @map("igst_amount") @db.Decimal(15, 2)
+  cessAmount           Decimal? @default(0) @map("cess_amount") @db.Decimal(15, 2)
+  invoiceTotal         Decimal? @map("invoice_total") @db.Decimal(15, 2)
+  confidenceScore      Decimal? @map("confidence_score") @db.Decimal(5, 2)
+  rawPayload           Json?    @map("raw_payload") @db.JsonB
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version              Int      @default(1)
+  deletedAt            DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([tenantId, invoiceId])
+  @@index([tenantId, deletedAt])
+  @@map("invoice_extractions")
+}
+
+model GstLedgerEntry {
+  id        String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  expenseId String   @map("expense_id") @db.Uuid
+  taxType   String   @map("tax_type")
+  rate      Decimal  @db.Decimal(5, 2)
+  amount    Decimal  @db.Decimal(15, 2)
+  itcStatus String   @default("provisional") @map("itc_status")
+  isRcm     Boolean  @default(false) @map("is_rcm")
+  taxPeriod String?  @map("tax_period")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([tenantId, expenseId])
+  @@index([tenantId, taxPeriod])
+  @@map("gst_ledger_entries")
+}
+
+model ApprovalStep {
+  id           String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  expenseId    String   @map("expense_id") @db.Uuid
+  stepOrder    Int      @map("step_order")
+  approverId   String   @map("approver_id") @db.Uuid
+  approverRole String   @map("approver_role")
+  status       String   @default("pending") @map("status")
+  comments     String?  @map("comments")
+  actionedAt   DateTime? @map("actioned_at") @db.Timestamptz(6)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version      Int      @default(1)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  expense         Expense          @relation(fields: [expenseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  approver        User             @relation(fields: [approverId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  approvalActions ApprovalAction[]
+
+  @@unique([tenantId, expenseId, stepOrder])
+  @@index([tenantId, expenseId])
+  @@index([tenantId, approverId, status])
+  @@index([tenantId, deletedAt])
+  @@map("approval_steps")
+}
+
+model ApprovalAction {
+  id             String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  expenseId      String   @map("expense_id") @db.Uuid
+  approvalStepId String?  @map("approval_step_id") @db.Uuid
+  actorId        String   @map("actor_id") @db.Uuid
+  action         String   @map("action")
+  comments       String?  @map("comments")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  expense      Expense       @relation(fields: [expenseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  approvalStep ApprovalStep? @relation(fields: [approvalStepId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  actor        User          @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([tenantId, expenseId])
+  @@index([tenantId, actorId])
+  @@map("approval_actions")
 }

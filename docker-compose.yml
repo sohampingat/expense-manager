@@ -1,3 +1,5 @@
+version: '3.8'
+
 services:
   postgres:
     image: postgres:15-alpine
@@ -45,9 +47,12 @@ services:
       - OTEL_SERVICE_NAME=expense-platform-api
       - RATE_LIMIT_MAX=100
       - RATE_LIMIT_WINDOW_MS=60000
+      - UPLOAD_DIR=/app/uploads
     depends_on:
       - postgres
       - redis
+    volumes:
+      - invoice_storage:/app/uploads
     command: >
       sh -c "pnpm prisma:db:push &&
              pnpm sql:apply &&
@@ -55,42 +60,44 @@ services:
     networks:
       - expense_net
 
-  auth-service:
-    build: ./backend/auth-service
-    container_name: auth_service
-    ports:
-      - "4001:4001"
-    environment:
-      - PORT=4001
-      - DB_USER=expense_admin
-      - DB_PASSWORD=secretpassword
-      - DB_NAME=legacy_expense_manager
-      - DB_HOST=postgres
-      - JWT_SECRET=supersecretkey
-    depends_on:
-      - postgres
-    networks:
-      - expense_net
+  # auth-service and expense-service are deprecated; they have been migrated into platform-api monolith.
+  # auth-service:
+  #   build: ./backend/auth-service
+  #   container_name: auth_service
+  #   ports:
+  #     - "4001:4001"
+  #   environment:
+  #     - PORT=4001
+  #     - DB_USER=expense_admin
+  #     - DB_PASSWORD=secretpassword
+  #     - DB_NAME=expense_manager
+  #     - DB_HOST=postgres
+  #     - JWT_SECRET=${JWT_SECRET:-CHANGE_ME_IN_PRODUCTION_USE_STRONG_RANDOM_SECRET}
+  #   depends_on:
+  #     - postgres
+  #   networks:
+  #     - expense_net
 
-  expense-service:
-    build: ./backend/expense-service
-    container_name: expense_service
-    ports:
-      - "4002:4002"
-    environment:
-      - PORT=4002
-      - DB_USER=expense_admin
-      - DB_PASSWORD=secretpassword
-      - DB_NAME=legacy_expense_manager
-      - DB_HOST=postgres
-      - AUTH_SERVICE_URL=http://auth-service:4001
-      - GST_ENGINE_URL=http://gst-engine:4003
-    depends_on:
-      - postgres
-    volumes:
-      - invoice_storage:/app/uploads
-    networks:
-      - expense_net
+  # expense-service:
+  #   build: ./backend/expense-service
+  #   container_name: expense_service
+  #   ports:
+  #     - "4002:4002"
+  #   environment:
+  #     - PORT=4002
+  #     - DB_USER=expense_admin
+  #     - DB_PASSWORD=secretpassword
+  #     - DB_NAME=expense_manager
+  #     - DB_HOST=postgres
+  #     - AUTH_SERVICE_URL=http://auth-service:4001
+  #     - GST_ENGINE_URL=http://gst-engine:4003
+  #     - JWT_SECRET=${JWT_SECRET:-CHANGE_ME_IN_PRODUCTION_USE_STRONG_RANDOM_SECRET}
+  #   depends_on:
+  #     - postgres
+  #   volumes:
+  #     - invoice_storage:/app/uploads
+  #   networks:
+  #     - expense_net
 
   gst-engine:
     build: ./backend/gst-engine
@@ -108,8 +115,7 @@ services:
     ports:
       - "3000:3000"
     depends_on:
-      - auth-service
-      - expense-service
+      - platform-api
       - gst-engine
     networks:
       - expense_net
